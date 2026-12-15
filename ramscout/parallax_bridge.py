@@ -2,13 +2,14 @@
 
 Parallax lives under ``parallax/`` (AGPL-3.0). RoboScoutAI can report its
 status, fetch model weights, and start / stop the Parallax web app as a
-sibling process on ``FRC_PORT`` (default 8004).
+sibling process on ``FRC_PORT`` / ``PARALLAX_PORT`` (default 8100).
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -36,6 +37,34 @@ def public_base_url(port: int | None = None) -> str:
     if internal and "://vision:" not in internal and "://parallax:" not in internal:
         return internal
     return f"http://127.0.0.1:{int(port or DEFAULT_PORT)}"
+
+
+def internal_base_url(port: int | None = None) -> str:
+    """Base URL for server-side calls to Vision (Compose service name OK)."""
+    explicit = (os.environ.get("PARALLAX_URL") or "").strip().rstrip("/")
+    if explicit:
+        return explicit
+    return f"http://127.0.0.1:{int(port or DEFAULT_PORT)}"
+
+
+def fetch_scouting_export(event_key: str, port: int | None = None) -> dict[str, Any]:
+    """Pull a whole-event scouting export from a running Vision instance."""
+    key = (event_key or "").strip()
+    if not key:
+        return {"ok": False, "error": "event_key required"}
+    if not re.fullmatch(r"[A-Za-z0-9_\-]+", key):
+        return {"ok": False, "error": "invalid event_key"}
+    base = internal_base_url(port)
+    url = f"{base}/api/scouting/{key}/export"
+    try:
+        with urlopen(url, timeout=90) as resp:
+            raw = resp.read().decode("utf-8")
+            payload = json.loads(raw)
+    except (URLError, OSError, TimeoutError, json.JSONDecodeError) as exc:
+        return {"ok": False, "error": str(exc), "url": url}
+    if not isinstance(payload, dict):
+        return {"ok": False, "error": "Vision export was not a JSON object", "url": url}
+    return {"ok": True, "payload": payload, "url": url, "event_key": key}
 
 # Weights the live pipeline expects (mirrors Parallax README + HF cards).
 ESSENTIAL_WEIGHTS: list[dict[str, str]] = [

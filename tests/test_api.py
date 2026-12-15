@@ -53,6 +53,39 @@ def test_vision_import_into_scoutbook(tmp_path, monkeypatch):
     assert body["cards_added"] == 1
 
 
+def test_vision_import_event_fetches_export(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROBOSCOUT_DATA", str(tmp_path))
+    monkeypatch.setenv("RAMSCOUT_DATA", str(tmp_path))
+
+    def fake_fetch(event_key: str, port=None):
+        return {
+            "ok": True,
+            "url": f"http://127.0.0.1:8100/api/scouting/{event_key}/export",
+            "event_key": event_key,
+            "payload": {
+                "schema": "frc-vision-scorer.scouting-export",
+                "event_key": event_key,
+                "envelopes": [
+                    {
+                        "schema": "frc-vision-scorer.scouting",
+                        "event_key": event_key,
+                        "metric": "defense",
+                        "teams": {"2102": {"team_number": 2102, "defense_s": 8}},
+                    }
+                ],
+            },
+        }
+
+    monkeypatch.setattr("ramscout.parallax_bridge.fetch_scouting_export", fake_fetch)
+    res = client.post("/api/parallax/import-event", json={"event_key": "2026bridge", "replace_event": True})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["ok"] is True
+    assert body["cards_added"] == 1
+    assert body["scoutbook"]["cards"]
+    assert body["source_url"].endswith("/api/scouting/2026bridge/export")
+
+
 def test_version_endpoint():
     res = client.get("/api/version")
     assert res.status_code == 200
@@ -73,6 +106,9 @@ def test_index_serves_dark_ui(monkeypatch):
     assert "update-chip" in res.text
     assert 'data-view="playbook"' in res.text
     assert 'data-view="settings"' in res.text
+    assert 'data-view="vision"' in res.text
+    assert 'id="vision-frame"' in res.text
+    assert 'id="vision-import-btn"' in res.text
     assert 'id="use-local-scout"' in res.text
     assert "Syne" in res.text or "DM Sans" in res.text
 
