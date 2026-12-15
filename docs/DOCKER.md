@@ -4,14 +4,19 @@ You run services in Docker and pick **free host ports**. Nothing is hard-coded.
 
 ## 1. Set ports
 
+Defaults (from this host’s free-port allow-list):
+
+| Service | Port |
+| --- | --- |
+| RoboScoutAI | **8600** |
+| RoboScout Vision | **8100** |
+
 ```bash
 cp .env.docker.example .env.docker
-# edit .env.docker — put unused ports, e.g.
-#   ROBOSCOUT_PORT=18765
-#   PARALLAX_PORT=18004
+# defaults are already 8600 / 8100 — change only if those are taken
 ```
 
-Compose **refuses to start** until both ports are set (`:?` guard).
+Other free ranges on this machine: `8600–8699`, `8100`/`8200`/`8700`/`8800`/`8888`, `8001–8010`, `8081–8089`, `3001–3010`, `5000–5010`, `9000`, `9090`.
 
 Optional keys in the same file (or `parallax/.env`):
 

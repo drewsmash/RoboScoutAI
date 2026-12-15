@@ -21,7 +21,7 @@ from urllib.request import urlopen
 from ramscout.paths import bundle_root
 
 PARALLAX_ROOT = bundle_root() / "parallax"
-DEFAULT_PORT = int(os.environ.get("FRC_PORT") or os.environ.get("PARALLAX_PORT") or "8004")
+DEFAULT_PORT = int(os.environ.get("FRC_PORT") or os.environ.get("PARALLAX_PORT") or "8100")
 PID_FILE = Path(os.environ.get("PARALLAX_PID_FILE") or "/tmp/roboscout-parallax.pid")
 LOG_FILE = Path(os.environ.get("PARALLAX_LOG_FILE") or "/tmp/roboscout-parallax.log")
 

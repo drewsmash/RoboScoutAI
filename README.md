@@ -18,7 +18,7 @@ Action counts are **heuristics**. Confirm anything you put on a pick list.
 Multi-camera field tracking is branded **RoboScout Vision**, powered by Team 2102’s **[Parallax](https://github.com/Paradox2102/frc-vision-scorer)** under `parallax/` (AGPL-3.0).
 
 - Docs: [`docs/PARALLAX.md`](docs/PARALLAX.md) · Docker: [`docs/DOCKER.md`](docs/DOCKER.md)
-- Docker (recommended): `cp .env.docker.example .env.docker` → set **your free ports** → `docker compose --env-file .env.docker up --build`
+- Docker (recommended): `cp .env.docker.example .env.docker` → defaults **8600** (app) / **8100** (Vision) → `docker compose --env-file .env.docker up --build`
 - Settings → **RoboScout Vision**, or `POST /api/parallax/start`
 - Import Vision scouting JSON into Scoutbook: `POST /api/parallax/import`
 - New year checklist: `GET /api/game/new-season?year=2027`

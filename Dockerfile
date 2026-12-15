@@ -5,7 +5,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     ROBOSCOUT_HOST=0.0.0.0 \
-    ROBOSCOUT_PORT=8765
+    ROBOSCOUT_PORT=8600
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ffmpeg \
@@ -30,5 +30,5 @@ COPY NOTICE LICENSE* ./
 RUN mkdir -p /app/data/jobs
 VOLUME ["/app/data"]
 
-EXPOSE 8765
-CMD ["sh", "-c", "uvicorn app:app --host ${ROBOSCOUT_HOST:-0.0.0.0} --port ${ROBOSCOUT_PORT:-8765}"]
+EXPOSE 8600
+CMD ["sh", "-c", "uvicorn app:app --host ${ROBOSCOUT_HOST:-0.0.0.0} --port ${ROBOSCOUT_PORT:-8600}"]

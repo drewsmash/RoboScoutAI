@@ -16,13 +16,13 @@ services:
     image: roboscoutai:dev
     container_name: roboscout-app
     ports:
-      - "${ROBOSCOUT_PORT:?Set ROBOSCOUT_PORT in .env.docker}:${ROBOSCOUT_PORT}"
+      - "${ROBOSCOUT_PORT:-8600}:${ROBOSCOUT_PORT:-8600}"
     environment:
-      ROBOSCOUT_PORT: "${ROBOSCOUT_PORT}"
+      ROBOSCOUT_PORT: "${ROBOSCOUT_PORT:-8600}"
       ROBOSCOUT_HOST: "0.0.0.0"
       RAMSCOUT_DATA: /app/data
-      PARALLAX_URL: "http://vision:${PARALLAX_PORT}"
-      PARALLAX_PUBLIC_URL: "http://localhost:${PARALLAX_PORT}"
+      PARALLAX_URL: "http://vision:${PARALLAX_PORT:-8100}"
+      PARALLAX_PUBLIC_URL: "http://localhost:${PARALLAX_PORT:-8100}"
       TBA_API_KEY: "${TBA_API_KEY:-}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       GOOGLE_API_KEY: "${GOOGLE_API_KEY:-}"
@@ -42,9 +42,9 @@ services:
     image: roboscout-vision:dev
     container_name: roboscout-vision
     ports:
-      - "${PARALLAX_PORT:?Set PARALLAX_PORT in .env.docker}:${PARALLAX_PORT}"
+      - "${PARALLAX_PORT:-8100}:${PARALLAX_PORT:-8100}"
     environment:
-      FRC_PORT: "${PARALLAX_PORT}"
+      FRC_PORT: "${PARALLAX_PORT:-8100}"
       TEAM_READER: "${TEAM_READER:-local}"
       TBA_API_KEY: "${TBA_API_KEY:-}"
       HF_TOKEN: "${HF_TOKEN:-}"

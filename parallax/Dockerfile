@@ -5,7 +5,7 @@ FROM python:3.12-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    FRC_PORT=8004 \
+    FRC_PORT=8100 \
     TEAM_READER=local \
     PYTHONPATH=/app
 
@@ -34,5 +34,5 @@ COPY . /app
 RUN mkdir -p /app/web/uploads /app/data
 VOLUME ["/app/web/uploads", "/app/data"]
 
-EXPOSE 8004
+EXPOSE 8100
 CMD ["sh", "-c", "python web/app.py"]
