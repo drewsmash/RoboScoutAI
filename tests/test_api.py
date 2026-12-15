@@ -74,7 +74,7 @@ def test_index_serves_dark_ui(monkeypatch):
     assert 'data-view="playbook"' in res.text
     assert 'data-view="settings"' in res.text
     assert 'id="use-local-scout"' in res.text
-    assert "Space Grotesk" in res.text or "Manrope" in res.text
+    assert "Syne" in res.text or "DM Sans" in res.text
 
 
 def test_demo_job_honors_local_scout_setting():

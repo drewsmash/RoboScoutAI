@@ -1,57 +1,49 @@
-/* RoboScoutAI — Night Desk design tokens (ground-up 2026) */
+/* RoboScoutAI — Field Signal (new product surface, not the legacy desk) */
 
 :root {
-  /* Surfaces */
-  --bg: #080a0d;
-  --bg-elevated: #0e1218;
-  --surface: #141a22;
-  --surface-2: #1a222d;
-  --surface-3: #232c3a;
-  --surface-hover: #2a3444;
+  --bg: #eef3ec;
+  --bg-elevated: #f7faf5;
+  --surface: #ffffff;
+  --surface-2: #e3ebe0;
+  --surface-3: #d5e0d1;
+  --surface-hover: #cfdcc9;
 
-  /* Ink */
-  --ink: #f2f5f8;
-  --ink-muted: #9aa7b8;
-  --ink-faint: #6d7a8c;
+  --ink: #12201b;
+  --ink-muted: #4a5c54;
+  --ink-faint: #6f8178;
 
-  /* Lines / elevation */
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(255, 255, 255, 0.14);
-  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 16px 48px rgba(0, 0, 0, 0.45);
+  --line: rgba(18, 32, 27, 0.1);
+  --line-strong: rgba(18, 32, 27, 0.18);
+  --shadow-sm: 0 1px 2px rgba(18, 32, 27, 0.06);
+  --shadow-md: 0 18px 50px rgba(18, 32, 27, 0.12);
 
-  /* Brand — field teal (no glow-stack) */
-  --primary: #2ec4b6;
-  --primary-ink: #04221f;
-  --primary-dim: rgba(46, 196, 182, 0.12);
-  --primary-border: rgba(46, 196, 182, 0.38);
+  --primary: #c6ff1a;
+  --primary-ink: #12201b;
+  --primary-dim: rgba(198, 255, 26, 0.35);
+  --primary-border: rgba(18, 32, 27, 0.55);
 
-  /* Alliance */
-  --blue: #5b9cff;
-  --blue-deep: #1a3a6e;
-  --blue-soft: rgba(91, 156, 255, 0.14);
-  --red: #ff6b6b;
-  --red-deep: #6e2424;
-  --red-soft: rgba(255, 107, 107, 0.14);
-  --unknown: #94a3b8;
-  --unknown-soft: rgba(148, 163, 184, 0.14);
+  --blue: #2563eb;
+  --blue-deep: #1e3a8a;
+  --blue-soft: rgba(37, 99, 235, 0.12);
+  --red: #dc2626;
+  --red-deep: #7f1d1d;
+  --red-soft: rgba(220, 38, 38, 0.12);
+  --unknown: #64748b;
+  --unknown-soft: rgba(100, 116, 139, 0.12);
 
-  /* Status */
-  --ok: #34d399;
-  --warn: #fbbf24;
-  --warn-soft: rgba(251, 191, 36, 0.14);
-  --danger: #f87171;
+  --ok: #15803d;
+  --warn: #b45309;
+  --warn-soft: rgba(180, 83, 9, 0.12);
+  --danger: #b91c1c;
 
-  /* Type */
-  --font-display: "Space Grotesk", "Sora", system-ui, sans-serif;
-  --font-body: "Manrope", "IBM Plex Sans", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-display: "Syne", "Arial Black", system-ui, sans-serif;
+  --font-body: "DM Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, monospace;
 
-  /* Radius / space — sharper desk, fewer pills */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -60,23 +52,20 @@
   --space-6: 32px;
   --space-7: 48px;
 
-  /* Motion */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.34, 1.25, 0.64, 1);
-  --dur-fast: 140ms;
-  --dur-med: 240ms;
-  --dur-slow: 380ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+  --dur-fast: 120ms;
+  --dur-med: 220ms;
+  --dur-slow: 400ms;
 
-  /* Shell */
-  --rail-w: 76px;
-  --rail-expanded: 220px;
-  --topbar-h: 58px;
+  --mast-h: 64px;
+  --rail-w: 0px;
+  --rail-expanded: 0px;
+  --sidebar-w: 0px;
+  --sidebar-collapsed: 0px;
+  --topbar-h: 0px;
 
-  /* Legacy aliases used by older selectors */
-  --sidebar-w: var(--rail-expanded);
-  --sidebar-collapsed: var(--rail-w);
-
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 @media (prefers-reduced-motion: reduce) {

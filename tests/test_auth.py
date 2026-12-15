@@ -55,8 +55,9 @@ def test_auth_enabled_serves_landing_and_gates_api(tmp_path, monkeypatch):
 
     landing = client.get("/")
     assert landing.status_code == 200
-    assert "Sign in to studio" in landing.text
+    assert "Enter studio" in landing.text
     assert "site-logo-hero" in landing.text
+    assert "RoboScoutAI" in landing.text
 
     blocked = client.get("/api/parallax/status")
     assert blocked.status_code == 401

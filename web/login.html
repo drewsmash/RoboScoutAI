@@ -4,11 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Sign in — RoboScoutAI</title>
-  <meta name="color-scheme" content="dark" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#eef3ec" />
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles/tokens.css" />
   <link rel="stylesheet" href="/static/styles/website.css" />
 </head>
@@ -24,7 +25,7 @@
 
   <form class="auth-panel" id="auth-form" autocomplete="on">
     <h1 id="auth-title">Sign in</h1>
-    <p class="auth-lede" id="auth-lede">Open the scouting studio for your team.</p>
+    <p class="auth-lede" id="auth-lede">Open your team’s scouting studio.</p>
     <label class="auth-field">
       <span>Email</span>
       <input id="email" name="email" type="email" required autocomplete="username" placeholder="you@team.org" />
@@ -74,8 +75,8 @@
       const reg = mode === "register";
       title.textContent = reg ? "Create account" : "Sign in";
       lede.textContent = reg
-        ? "Join your team’s RoboScoutAI workspace."
-        : "Open the scouting studio for your team.";
+        ? "Join your team workspace with an invite."
+        : "Open your team’s scouting studio.";
       submit.textContent = reg ? "Create account" : "Sign in";
       toggle.textContent = reg ? "Already have an account? Sign in" : "Need an account? Register";
       toggle.hidden = !registrationOpen;

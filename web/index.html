@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>RoboScoutAI</title>
-  <meta name="color-scheme" content="dark" />
-  <meta name="theme-color" content="#080a0d" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#eef3ec" />
   <meta name="application-name" content="RoboScoutAI" />
   <meta name="apple-mobile-web-app-title" content="RoboScoutAI" />
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
@@ -14,7 +14,7 @@
   <link rel="manifest" href="/static/manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles/tokens.css" />
   <link rel="stylesheet" href="/static/styles.css" />
   <link rel="stylesheet" href="/static/styles/website.css" />
@@ -22,47 +22,47 @@
 <body>
   <div class="grain" aria-hidden="true"></div>
   <div class="app-shell" id="app-shell">
-    <aside class="sidebar" id="sidebar" aria-label="Primary">
+    <header class="sidebar" id="sidebar" aria-label="Primary">
       <button type="button" class="sidebar-brand" id="nav-home" title="Home">
-        <img class="mark-img" src="/static/icons/icon-64.png" width="32" height="32" alt="" />
+        <img class="mark-img" src="/static/icons/icon-64.png" width="34" height="34" alt="" />
         <span class="sidebar-brand-text">
           <span class="wordmark">RoboScoutAI</span>
-          <span class="tagline" id="game-tagline">Match desk</span>
+          <span class="tagline" id="game-tagline">Field signal</span>
         </span>
       </button>
       <nav class="sidebar-nav">
-        <button type="button" class="nav-item is-active" data-nav="home"><span class="nav-ico" aria-hidden="true">⌂</span><span>Home</span></button>
-        <button type="button" class="nav-item" data-nav="matches"><span class="nav-ico" aria-hidden="true">▣</span><span>Matches</span></button>
-        <button type="button" class="nav-item" data-nav="studio"><span class="nav-ico" aria-hidden="true">▶</span><span>Field</span></button>
-        <button type="button" class="nav-item" data-nav="playbook"><span class="nav-ico" aria-hidden="true">≡</span><span>Play-by-play</span></button>
-        <button type="button" class="nav-item" data-nav="robots"><span class="nav-ico" aria-hidden="true">⬡</span><span>Robots</span></button>
-        <button type="button" class="nav-item" data-nav="picklist" id="nav-scoutbook"><span class="nav-ico" aria-hidden="true">☰</span><span>Pick List</span></button>
-        <button type="button" class="nav-item" data-nav="teams"><span class="nav-ico" aria-hidden="true">◎</span><span>Teams</span></button>
-        <button type="button" class="nav-item" data-nav="compare"><span class="nav-ico" aria-hidden="true">⇄</span><span>Compare</span></button>
-        <button type="button" class="nav-item" data-nav="tools"><span class="nav-ico" aria-hidden="true">▦</span><span>Tools</span></button>
-        <button type="button" class="nav-item" data-nav="settings"><span class="nav-ico" aria-hidden="true">⚙</span><span>Settings</span></button>
+        <button type="button" class="nav-item is-active" data-nav="home"><span class="nav-ico" aria-hidden="true"></span><span>Home</span></button>
+        <button type="button" class="nav-item" data-nav="matches"><span class="nav-ico" aria-hidden="true"></span><span>Matches</span></button>
+        <button type="button" class="nav-item" data-nav="studio"><span class="nav-ico" aria-hidden="true"></span><span>Field</span></button>
+        <button type="button" class="nav-item" data-nav="playbook"><span class="nav-ico" aria-hidden="true"></span><span>Play-by-play</span></button>
+        <button type="button" class="nav-item" data-nav="robots"><span class="nav-ico" aria-hidden="true"></span><span>Robots</span></button>
+        <button type="button" class="nav-item" data-nav="picklist" id="nav-scoutbook"><span class="nav-ico" aria-hidden="true"></span><span>Pick List</span></button>
+        <button type="button" class="nav-item" data-nav="teams"><span class="nav-ico" aria-hidden="true"></span><span>Teams</span></button>
+        <button type="button" class="nav-item" data-nav="compare"><span class="nav-ico" aria-hidden="true"></span><span>Compare</span></button>
+        <button type="button" class="nav-item" data-nav="tools"><span class="nav-ico" aria-hidden="true"></span><span>Tools</span></button>
+        <button type="button" class="nav-item" data-nav="settings"><span class="nav-ico" aria-hidden="true"></span><span>Settings</span></button>
       </nav>
       <div class="sidebar-foot">
-        <button type="button" class="sidebar-collapse" id="sidebar-toggle" aria-label="Collapse sidebar">‹</button>
+        <button type="button" class="sidebar-collapse" id="sidebar-toggle" aria-label="Toggle menu">☰</button>
         <span class="chip ghost" id="auth-user-chip" hidden title="Signed in"></span>
         <button type="button" class="chip ghost" id="auth-logout" hidden>Sign out</button>
         <span class="chip version" id="version-chip" title="App version">…</span>
         <button type="button" class="chip update" id="update-chip" hidden>Update</button>
       </div>
-    </aside>
+    </header>
     <div class="shell-main">
   <header class="topbar topbar-compact">
     <div class="topbar-title" id="topbar-title">Home</div>
     <div class="top-actions">
-      <button type="button" class="btn primary small" id="cta-analyze">New analysis</button>
+      <button type="button" class="btn primary small" id="cta-analyze">New match</button>
       <span class="chip ghost" id="motion-chip" title="Motion preference">Motion</span>
     </div>
   </header>
 
   <section class="composer view-panel is-active" id="composer" data-view="home">
-    <p class="eyebrow">Studio</p>
-    <h1>RoboScoutAI</h1>
-    <p class="lede">Drop a match VOD or paste a YouTube link. We track the top overview, map the field, and fill your scout book.</p>
+    <p class="eyebrow">Start here</p>
+    <h1>Scout from the broadcast.</h1>
+    <p class="lede">Paste a YouTube VOD or drop a file. RoboScout reads the top overview, maps the field, and builds your pick list.</p>
 
     <form id="start-form" class="composer-card" autocomplete="off">
       <label class="field grow">
