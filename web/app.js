@@ -1777,8 +1777,8 @@ function persistSettings() {
 }
 
 const VIEW_TITLES = {
-  home: "Analyze a match",
-  matches: "Match library",
+  home: "Home",
+  matches: "Matches",
   studio: "Field",
   playbook: "Play-by-play",
   robots: "Robots",

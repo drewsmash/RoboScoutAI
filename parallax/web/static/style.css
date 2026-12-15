@@ -6,8 +6,8 @@
     --card: #171b22;
     --card-foreground: #eef1f6;
     --popover: #171b22;
-    --primary: #22d3ee;
-    --primary-foreground: #042f2e;
+    --primary: #2ec4b6;
+    --primary-foreground: #04221f;
     --secondary: #1e2430;
     --secondary-foreground: #eef1f6;
     --muted: #1e2430;
@@ -18,7 +18,7 @@
     --destructive-foreground: #ffffff;
     --border: rgba(255, 255, 255, 0.08);
     --input: #272e3c;
-    --ring: #22d3ee;
+    --ring: #2ec4b6;
     --radius: 0.65rem;
 
     /* Legacy names used throughout this stylesheet. */
@@ -42,9 +42,9 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {
-    font-family: "IBM Plex Sans", "Sora", system-ui, sans-serif;
+    font-family: "Manrope", "IBM Plex Sans", system-ui, sans-serif;
     background:
-      radial-gradient(1200px 600px at 10% -10%, rgba(34, 211, 238, 0.08), transparent 55%),
+      radial-gradient(1200px 600px at 10% -10%, rgba(46, 196, 182, 0.08), transparent 55%),
       radial-gradient(900px 500px at 90% 0%, rgba(91, 156, 255, 0.06), transparent 50%),
       var(--background);
     color: var(--foreground);

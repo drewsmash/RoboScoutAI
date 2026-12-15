@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>RoboScoutAI</title>
   <meta name="color-scheme" content="dark" />
-  <meta name="theme-color" content="#0b0d10" />
+  <meta name="theme-color" content="#080a0d" />
   <meta name="application-name" content="RoboScoutAI" />
   <meta name="apple-mobile-web-app-title" content="RoboScoutAI" />
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
@@ -14,7 +14,7 @@
   <link rel="manifest" href="/static/manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles/tokens.css" />
   <link rel="stylesheet" href="/static/styles.css" />
   <link rel="stylesheet" href="/static/styles/website.css" />
@@ -27,7 +27,7 @@
         <img class="mark-img" src="/static/icons/icon-64.png" width="32" height="32" alt="" />
         <span class="sidebar-brand-text">
           <span class="wordmark">RoboScoutAI</span>
-          <span class="tagline" id="game-tagline">FRC analysis studio</span>
+          <span class="tagline" id="game-tagline">Match desk</span>
         </span>
       </button>
       <nav class="sidebar-nav">
@@ -52,17 +52,17 @@
     </aside>
     <div class="shell-main">
   <header class="topbar topbar-compact">
-    <div class="topbar-title" id="topbar-title">Analyze a match</div>
+    <div class="topbar-title" id="topbar-title">Home</div>
     <div class="top-actions">
-      <button type="button" class="btn primary small" id="cta-analyze">Analyze a match</button>
+      <button type="button" class="btn primary small" id="cta-analyze">New analysis</button>
       <span class="chip ghost" id="motion-chip" title="Motion preference">Motion</span>
     </div>
   </header>
 
   <section class="composer view-panel is-active" id="composer" data-view="home">
-    <p class="eyebrow">Home</p>
-    <h1>Watch the match. Scout every robot.</h1>
-    <p class="lede">Paste a recorded FRC match YouTube link or upload a VOD. Tracking uses the <strong>top overview camera only</strong> — lock the crop, confirm the field map, then review uncertain moments. TBA is optional for nicknames.</p>
+    <p class="eyebrow">Studio</p>
+    <h1>RoboScoutAI</h1>
+    <p class="lede">Drop a match VOD or paste a YouTube link. We track the top overview, map the field, and fill your scout book.</p>
 
     <form id="start-form" class="composer-card" autocomplete="off">
       <label class="field grow">
@@ -70,10 +70,10 @@
         <input id="url" name="url" type="url" placeholder="https://www.youtube.com/watch?v=…" />
       </label>
       <label class="field grow">
-        <span>Or upload a downloaded VOD (preferred if YouTube blocks)</span>
+        <span>Or upload a VOD</span>
         <input id="video-file" name="video_file" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,.mp4,.webm,.mov,.mkv" />
       </label>
-      <p class="hint" id="upload-hint">Upload skips YouTube entirely. You can also drop a video file on this card. Keep a YouTube URL only if you want title/team metadata from the listing.</p>
+      <p class="hint" id="upload-hint">Upload skips YouTube. You can also drop a file on this form.</p>
       <p class="hint" id="cookies-status" hidden></p>
       <div class="composer-row">
         <label class="field">
@@ -89,10 +89,10 @@
         <button type="submit" class="btn primary" id="analyze-btn">
           <span>Analyze match</span>
         </button>
-        <button type="button" class="btn tonal" id="demo-btn">Try a sample match</button>
+        <button type="button" class="btn tonal" id="demo-btn">Try a sample</button>
       </div>
-      <p class="hint" id="tracker-help">Tracking uses the best local method, then the onboard scout model reads the play-by-play. Crop, keys, and that model are in Settings. <button type="button" class="btn tonal small" id="home-open-settings">Open settings</button></p>
-      <p class="hint">Use a posted match VOD, not a live stream. If YouTube blocks the download, upload the file. Cookies can live next to the EXE, in <code>%APPDATA%\RoboScoutAI\cookies.txt</code>, or in <code>YTDLP_COOKIES</code>.</p>
+      <p class="hint" id="tracker-help">Crop, API keys, and the onboard scout model live in Settings. <button type="button" class="btn tonal small" id="home-open-settings">Open settings</button></p>
+      <p class="hint">Posted VODs only — not live streams. If YouTube blocks, upload the file or set cookies via <code>YTDLP_COOKIES</code>.</p>
     </form>
     <div class="yt-help" id="yt-help" hidden>
       <strong>YouTube download blocked.</strong>

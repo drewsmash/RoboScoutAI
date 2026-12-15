@@ -62,7 +62,9 @@ def test_version_endpoint():
     assert "platform" in body
 
 
-def test_index_serves_dark_ui():
+def test_index_serves_dark_ui(monkeypatch):
+    # Desktop / source default: studio at /. Website auth must not leak from the shell.
+    monkeypatch.setenv("ROBOSCOUT_AUTH_MODE", "off")
     res = client.get("/")
     assert res.status_code == 200
     assert "RoboScoutAI" in res.text
@@ -72,6 +74,7 @@ def test_index_serves_dark_ui():
     assert 'data-view="playbook"' in res.text
     assert 'data-view="settings"' in res.text
     assert 'id="use-local-scout"' in res.text
+    assert "Space Grotesk" in res.text or "Manrope" in res.text
 
 
 def test_demo_job_honors_local_scout_setting():
