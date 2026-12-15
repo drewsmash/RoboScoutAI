@@ -1,0 +1,50 @@
+[
+ {
+  "label": "msim_orig_off",
+  "video": "/home/nick/AI/frc-vision-scorer/data/test_footage/2026mantasim_qm8.mp4",
+  "match_key": "2026mantasim_qm8",
+  "event": "2026mantasim",
+  "cfg": {},
+  "gt": true
+ },
+ {
+  "label": "msim_cr60_on_rep",
+  "video": "/home/nick/AI/frc-vision-scorer/data/eval/camera_segments_synth/2026mantasim_qm8_synth_cr60.mp4",
+  "match_key": "2026mantasim_qm8",
+  "event": "2026mantasim",
+  "cfg": {
+   "camera_segments": true
+  },
+  "gt": true
+ },
+ {
+  "label": "main95_on_fix",
+  "video": "/home/nick/AI/frc-vision-scorer/data/eval/camera_segments_synth/2026cur_qm8_synth_main95.mp4",
+  "match_key": "2026cur_qm8",
+  "event": "2026cur",
+  "cfg": {
+   "camera_segments": true
+  },
+  "gt": true
+ },
+ {
+  "label": "q41_on_fix",
+  "video": "/home/nick/AI/frc-vision-scorer/data/test_footage/2026cur_qm41.mp4",
+  "match_key": "2026cur_qm41",
+  "event": "2026cur",
+  "cfg": {
+   "camera_segments": true
+  },
+  "gt": false
+ },
+ {
+  "label": "q8orig_on_fix",
+  "video": "/home/nick/AI/frc-vision-scorer/web/uploads/video_c9824b4af4e034e64971530878cfe975.mp4",
+  "match_key": "2026cur_qm8",
+  "event": "2026cur",
+  "cfg": {
+   "camera_segments": true
+  },
+  "gt": true
+ }
+]

@@ -1,0 +1,16 @@
+# Optional stack for running the vendored Parallax engine (parallax/).
+# Full GPU pin set used in cloud bootstrap:
+#   parallax/deploy/runpod/requirements-runpod.txt
+#   parallax/deploy/runpod/requirements-runpod-git.txt
+#
+# Minimal extras to fetch weights and talk to Hugging Face / TBA from RoboScoutAI:
+huggingface_hub>=0.26.0
+python-dotenv>=1.0.0
+# Pupil AprilTags used by Parallax calibration (Linux x86_64 wheels):
+pupil-apriltags>=1.0.4
+# yt-dlp already in requirements.txt; Parallax also wants ffmpeg + tesseract system packages.
+#
+# After install:
+#   cp parallax/.env.example parallax/.env
+#   python scripts/fetch_parallax_weights.py
+#   # then follow parallax/README.md for the CUDA/ROCm torch + SAM 3 env

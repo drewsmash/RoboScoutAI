@@ -1,0 +1,2910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Field Calibration (AprilTags)</title>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background:#1a1a2e; color:#e0e0e0; font-family:'Segoe UI',sans-serif;
+         font-size:14px; padding:16px; }
+  h1 { font-size:1.2em; color:#a0c4ff; margin-bottom:6px; }
+  .instructions { color:#b0b8c8; margin-bottom:14px; font-size:0.9em;
+                  max-width:1100px; line-height:1.5; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+              margin-bottom:14px; }
+  .controls label { color:#a0b0c0; }
+  input[type="number"], input[type="text"] { background:#16213e; border:1px solid #334;
+    color:#e0e0e0; padding:5px 8px; border-radius:4px; font-size:13px; }
+  input[type="number"] { width:80px; } input[type="text"] { width:100px; }
+  button { background:#0f3460; color:#a0c4ff; border:1px solid #1a5080; padding:6px 14px;
+    border-radius:4px; cursor:pointer; font-size:13px; transition:background .15s; }
+  button:hover { background:#1a5080; }
+  button.primary { background:#155030; color:#80ffb4; border-color:#1e7040; }
+  button.primary:hover { background:#1e7040; }
+  .canvases { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+  .canvas-col h2 { font-size:.95em; color:#a0c4ff; margin-bottom:6px; }
+  .tag-chooser { position:absolute; z-index:5; background:#101828; border:1px solid #ffa028; border-radius:6px;
+                 padding:6px; display:flex; flex-direction:column; gap:4px; box-shadow:0 4px 14px rgba(0,0,0,.5); }
+  .tag-chooser .hint { font-size:11px; color:#c8b090; margin:0 0 2px; }
+  .tag-chooser button { padding:3px 10px; font-size:12px; text-align:left; }
+  .canvas-wrap { position:relative; border:1px solid #334; display:inline-block;
+                 background:#0a0a14; }
+  #frameCanvas { cursor:crosshair; display:block; max-width:760px; }
+  #mapCanvas   { cursor:pointer;   display:block; }
+  #loupe { position:absolute; top:0; left:0; border-radius:50%;
+           border:2px solid #80ffb4; box-shadow:0 0 0 2px #0a0a14, 0 3px 10px rgba(0,0,0,.6);
+           pointer-events:none; display:none; z-index:5; background:#0a0a14; }
+  .points-section { margin-bottom:14px; }
+  .points-section h2 { font-size:1em; color:#a0c4ff; margin-bottom:8px; }
+  table { border-collapse:collapse; width:100%; max-width:760px; background:#16213e; }
+  th { background:#0f3460; color:#a0c4ff; padding:6px 10px; text-align:left;
+       font-size:12px; white-space:nowrap; }
+  td { border-bottom:1px solid #222840; padding:5px 8px; vertical-align:middle; }
+  tr:hover td { background:#1a2540; }
+  .del-btn { background:#3a0a0a; color:#ff8080; border-color:#6a1010; padding:3px 8px;
+             font-size:12px; }
+  .del-btn:hover { background:#5a1010; }
+  .src-auto { color:#80ffb4; } .src-manual { color:#ffd060; }
+  .solve-row { display:flex; align-items:center; gap:14px; margin-bottom:14px;
+               flex-wrap:wrap; }
+  #statusLine { font-size:13px; padding:4px 10px; border-radius:4px; background:#111;
+                min-width:240px; }
+  .rms-good{color:#60ff90;} .rms-warn{color:#ffd060;} .rms-bad{color:#ff6060;}
+  .rms-info{color:#a0c4ff;} .rms-err{color:#ff8080;}
+  .fold-warning{color:#1a1200;background:#ffb020;border-radius:4px;padding:3px 8px;
+    font-weight:600;font-size:.9em;}
+  .overlay-section h2 { font-size:1em; color:#a0c4ff; margin-bottom:8px; }
+  #overlayImg { max-width:100%; border:1px solid #334; display:none; background:#0a0a14; }
+  .hint { color:#7a86a0; font-size:12px; margin-top:4px; }
+  select { background:#16213e; border:1px solid #334; color:#e0e0e0; padding:4px 6px;
+           border-radius:4px; font-size:13px; }
+  #videoSel { max-width:340px; }
+  #frameSource { color:#a0c4ff; font-family:monospace; font-size:12px; }
+  button:disabled { opacity:.45; cursor:default; }
+  button:disabled:hover { background:#0f3460; }
+
+  /* ---- Automatic calibration review panel ---- */
+  .auto-panel { border:1px solid #2a4a78; border-radius:8px; background:#141c34;
+                padding:12px 14px; margin-bottom:16px; }
+  .auto-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:4px; }
+  .auto-head h2 { font-size:1.05em; color:#a0c4ff; margin:0; }
+  .auto-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr));
+                gap:12px; margin-top:10px; }
+  .auto-card { background:#16213e; border:1px solid #2a3550; border-radius:6px;
+               padding:10px 12px; display:flex; flex-direction:column; gap:5px; min-width:0; }
+  .auto-card.expanded { grid-column:1 / -1; }
+  .auto-card.auto-empty { opacity:.7; }
+  .auto-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .auto-cam { font-family:monospace; font-weight:bold; color:#d0dcf0; }
+  .auto-badge { font-size:11px; padding:2px 8px; border-radius:10px; border:1px solid;
+                white-space:nowrap; }
+  .st-running { color:#9cc8ff; background:#10284a; border-color:#2f6fb8;
+                animation:autoPulse 1.6s ease-in-out infinite; }
+  .st-ready { color:#ffd27a; background:#3a2a08; border-color:#a07418; }
+  .st-verified, .st-confirmed { color:#80ffb4; background:#123a22; border-color:#1e7040; }
+  .st-failed { color:#ff9090; background:#3a0e0e; border-color:#8a2020; }
+  .st-none { color:#7a86a0; background:#1a2035; border-color:#2f3b5c; }
+  @keyframes autoPulse { 0%,100% { opacity:1; } 50% { opacity:.55; } }
+  .auto-line { font-size:12.5px; color:#c0cadc; overflow-wrap:anywhere; }
+  .auto-method { color:#e0e8f8; }
+  .auto-metrics { font-family:monospace; font-size:12px; color:#bfe; }
+  .auto-reason { font-size:12px; color:#98a4bc; font-style:italic; overflow-wrap:anywhere; }
+  .auto-warn { font-size:12px; color:#ffb070; background:#2e1d0c; border:1px solid #6a4416;
+               border-radius:4px; padding:4px 8px; }
+  .auto-preview { max-width:100%; border:1px solid #234; border-radius:4px; cursor:zoom-in;
+                  background:#0a0a14; display:block;
+                  /* keep the frame's aspect ratio: flex/grid cards stretch children
+                     to full width, which squashed a max-height-capped preview */
+                  width:auto; height:auto; align-self:flex-start; object-fit:contain; }
+  .auto-card.expanded .auto-preview { cursor:zoom-out; }
+  .auto-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:2px; }
+  .auto-actions button { padding:4px 10px; font-size:12px; }
+  .layout-card { margin-top:10px; }
+  .layout-card.expanded .auto-preview { cursor:zoom-out; }
+  .layout-crops { font-family:monospace; font-size:12px; color:#bfe; }
+  .layout-edit { display:grid; grid-template-columns:max-content repeat(4, 64px); gap:4px 6px;
+                 align-items:center; font-size:12px; }
+  .layout-edit input { width:60px; font-family:monospace; font-size:12px; }
+  .layout-draw-bar button { padding:3px 9px; font-size:12px; }
+  .layout-canvas-wrap { width:100%; }
+  .layout-canvas { display:block; border:1px solid #234; border-radius:4px; background:#0a0a14;
+                   touch-action:none; cursor:crosshair; max-width:100%; }
+  .auto-msg { font-size:12px; color:#a0c4ff; }
+  .auto-msg.err { color:#ff8080; }
+  /* ---- Per-match corner calibrations ---- */
+  .pm-section { margin-top:12px; border-top:1px solid #2a3550; padding-top:8px; }
+  .pm-section > summary { cursor:pointer; color:#a0c4ff; font-weight:600; font-size:.95em; }
+  .pm-cam { margin-top:8px; }
+  .pm-cam-head { font-family:monospace; color:#d0dcf0; font-size:12.5px; margin-bottom:4px; }
+  .pm-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:6px; }
+  .pm-tile { background:#16213e; border:1px solid #2a3550; border-radius:5px; padding:4px 5px;
+             display:flex; flex-direction:column; gap:3px; min-width:0; font-size:11.5px; }
+  .pm-tile.big { grid-column:1 / -1; }
+  .pm-tile img { width:100%; height:auto; border-radius:3px; cursor:zoom-in; background:#0a0a14; }
+  .pm-tile.big img { cursor:zoom-out; }
+  .pm-row { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+  .pm-match { font-family:monospace; color:#e0e8f8; }
+  .pm-metric { font-family:monospace; color:#bfe; overflow-wrap:anywhere; }
+  .pm-tile button { padding:1px 6px; font-size:11px; }
+  .pm-kept > summary { cursor:pointer; color:#7a86a0; font-size:12px; margin:4px 0; }
+  .st-adopted { color:#80ffb4; background:#123a22; border-color:#1e7040; }
+  .st-kept { color:#9cc8ff; background:#10284a; border-color:#2f6fb8; }
+  .st-dropped, .st-rejected { color:#ff9090; background:#3a0e0e; border-color:#8a2020; }
+  .st-failed_kept { color:#ffd27a; background:#3a2a08; border-color:#a07418; }
+
+  /* ---- Collapsible sections (manual editor, zones & masks) ---- */
+  details.section-details { border:1px solid #2a3550; border-radius:8px; background:#151d33;
+                            margin-bottom:14px; }
+  details.section-details > summary { cursor:pointer; padding:9px 14px; color:#a0c4ff;
+                                      font-size:1.02em; font-weight:600; user-select:none; }
+  details.section-details > summary .summary-note { font-weight:normal; color:#7a86a0;
+                                                    font-size:.85em; }
+  details.section-details[open] > summary { border-bottom:1px solid #2a3550; margin-bottom:12px; }
+  details.section-details > .details-body { padding:0 14px 6px; }
+</style>
+</head>
+<body>
+
+<h1>Field Calibration — AprilTags</h1>
+
+<!-- Automatic calibration review: one card per camera, filled from
+     /api/calibration/auto/status. The server calibrates every camera in the
+     background when an event loads; the operator confirms or corrects here. -->
+<section id="autoPanel" class="auto-panel">
+  <div class="auto-head">
+    <h2>Automatic calibration</h2>
+    <button id="autoRerunAllBtn" onclick="rerunAuto()">Re-run all</button>
+    <span id="autoPanelStatus" class="auto-msg"></span>
+  </div>
+  <p class="hint" style="margin:0;">Calibration runs automatically when an event loads. Check the
+    overlay, then <b>Confirm</b> — or <b>Correct manually</b>.</p>
+  <div id="layoutCard" class="auto-card layout-card" style="display:none;"></div>
+  <div id="autoCards" class="auto-cards"></div>
+  <details id="permatchSection" class="pm-section" style="display:none;" open>
+    <summary>Per-match calibrations <span id="pmSummary" class="auto-msg"></span></summary>
+    <p class="hint" style="margin:4px 0;">Each job checks the corner cameras on its own match and
+      re-solves (and adopts) them when they moved; a corner that can't be verified is dropped from
+      that job. When <b>main</b> moved between matches the job auto-calibrates it from that match
+      (adopted), or stops and asks for a manual calibration (failed). Spot-check the overlays;
+      <b>Reject</b> stops a match's result from being used.</p>
+    <div id="permatchBody"></div>
+  </details>
+</section>
+
+<!-- Auto-fix approval: shown only when the selected match has a staged pose re-solve.
+     The pose was re-derived from AprilTags against the SAME (unchanged) lens; the
+     operator eyeballs the reprojected wireframe over the frame, then approves (adopts
+     it as a new epoch) or rejects (falls back to the Manual correction section below). -->
+<div id="autofixPanel" style="display:none; border:2px solid #80ffb4; border-radius:8px;
+     background:#12241a; padding:14px 16px; margin-bottom:16px;">
+  <h2 style="margin:0 0 6px; color:#80ffb4; font-size:1.05em;">🔧 Auto-fix available — camera pose re-solved</h2>
+  <p class="hint" style="margin:0 0 8px;">
+    The drift check re-solved the camera <b>pose</b> from AprilTags against the unchanged
+    lens (same distortion). Review the reprojected wireframe + tags below: green boxes are
+    detected tags, cyan boxes are the field model reprojected under the fix — a good fix
+    sits the cyan on the green and the wireframe on the field. <b>Approve</b> saves it as a
+    new calibration version from this match onward; <b>Reject</b> keeps this match flagged so
+    you can calibrate it manually below.
+  </p>
+  <div id="autofixSummary" style="font-family:monospace; font-size:.85em; color:#bfe;
+       margin-bottom:10px;">—</div>
+  <div class="controls" style="margin-bottom:10px;">
+    <button onclick="previewAutofix()">Preview correction</button>
+    <button class="primary" onclick="approveAutofix()">Approve &amp; save version</button>
+    <button onclick="rejectAutofix()">Reject (calibrate manually)</button>
+    <span id="autofixStatus" class="hint"></span>
+  </div>
+  <img id="autofixImg" src="" alt="" style="display:none; max-width:760px; border:1px solid #234; border-radius:4px;">
+</div>
+
+<!-- Manual correction: the click-a-tag editor. Collapsed by default; opens on
+     "Correct manually", on a ?match= deep link, or when no auto record exists. -->
+<details id="manualDetails" class="section-details">
+<summary>Manual correction <span class="summary-note">— click tags on a frame, solve, and save a version</span></summary>
+<div class="details-body">
+<p class="instructions">
+  Grab a frame. Detected tags are outlined in <span style="color:#80ffb4">green</span>.
+  For a tag you can see but that wasn't detected: <b>click it on the left frame</b>, then
+  <b>click the matching tag on the right map</b>. The map is oriented to match the
+  camera's view (blue end left, red end right). Add several spread-out tags, then Solve. Need &ge; 8 points
+  (each detected tag = 4 points, each manual tag = 1).
+</p>
+
+<div class="controls">
+  <label>Timestamp (s): <input type="number" id="timestamp" value="75" min="0" step="1"></label>
+  <button onclick="grabFrame()">Grab frame</button>
+  <label title="Median of the frames ±15 s around the timestamp (local footage only): robots, balls and people in front of a tag disappear"><input type="checkbox" id="aggregateFrames" checked> Median of nearby frames (removes robots)</label>
+  <label>Event: <input type="text" id="event" value="test"></label>
+  <label>Camera:
+    <select id="camera">
+      <option value="main">main</option>
+      <option value="corner_left">corner_left</option>
+      <option value="corner_right">corner_right</option>
+    </select>
+  </label>
+  <label>Applies from match:
+    <select id="matchSel">
+      <option value="">event start (test video)</option>
+    </select>
+  </label>
+  <label title="Where frames are grabbed from. Default: the selected match's own footage. Pick any local video to check the calibration against it by hand — the saved version still applies from the match chosen on the left.">Video:
+    <select id="videoSel">
+      <option value="">Match's video (default)</option>
+    </select>
+  </label>
+  <button type="button" id="videoUploadBtn" title="Upload a video into data/test_footage/ and grab frames from it">Upload video…</button>
+  <label class="hint" style="margin:0;" title="Save the upload as the selected match's footage (&lt;match_key&gt;.&lt;ext&gt;) instead of its own file name; an .mp4 then becomes that match's local footage">
+    <input type="checkbox" id="videoUploadAsMatch"> name after selected match</label>
+  <input type="file" id="videoUploadInput" accept="video/*,.mp4,.mov,.mkv,.webm" style="display:none">
+</div>
+<p class="hint" style="margin:-8px 0 14px;">
+  Pick a match when the camera moved mid-event: frames are grabbed from <b>that match's
+  video</b>, and the solved calibration is saved as a new version applying from that match
+  onward (earlier matches keep their old calibration). 💾 marks matches with
+  <b>local footage</b> (data/test_footage or data/videos) — it is used first; ▶ marks a
+  TBA-linked video (streamed from YouTube); matches with neither fall back to the default
+  test video. Pick a <b>Video</b> to grab frames from any local file instead (the version
+  still applies from the selected match). ❌ marks matches
+  where the drift check failed for this camera — recalibrate from there. 🔧 marks
+  matches with an <b>auto-fix awaiting your approval</b> (panel appears above).
+  Frame source: <span id="frameSource">—</span>
+</p>
+
+<div class="canvases">
+  <div class="canvas-col">
+    <h2>Broadcast frame</h2>
+    <div class="canvas-wrap"><canvas id="frameCanvas"></canvas><canvas id="loupe" width="160" height="160"></canvas><div id="tagChooser" class="tag-chooser" style="display:none"></div></div>
+    <div class="hint" id="frameHint">Click a tag here, then its marker on the map →</div>
+    <label class="hint" style="display:inline-flex; align-items:center; gap:5px; margin-top:2px;">
+      <input type="checkbox" id="magnifierToggle" checked> Magnifier — hover the frame to zoom;
+      <span id="loupeZoomLabel">4×</span>
+      <input type="range" id="loupeZoom" min="2" max="8" step="1" value="4" style="width:90px; vertical-align:middle;">
+    </label>
+  </div>
+  <div class="canvas-col">
+    <h2>Top-down tag map (oriented to camera: blue left, red right)</h2>
+    <div class="canvas-wrap"><canvas id="mapCanvas"></canvas></div>
+    <div class="hint">Green = used · grey = available</div>
+  </div>
+</div>
+
+<div class="points-section">
+  <h2>Correspondences</h2>
+  <table>
+    <thead><tr><th>Tag</th><th>Source</th><th>Pixel (u,v)</th><th>Field (x,y)</th><th>Hold out</th><th></th></tr></thead>
+    <tbody id="rowsBody"><tr><td colspan="6" style="color:#556;font-style:italic;padding:12px 10px;">
+      Grab a frame to begin.</td></tr></tbody>
+  </table>
+</div>
+
+<div class="solve-row">
+  <label style="color:#a0b0c0;" title="Corner cameras share a lens model. Joint: fit ONE lens to this camera's tags and the sibling's saved tags (saving writes a new version for both). Borrow: use the sibling's lens and solve only the pose. The main camera never lends, borrows or shares.">Lens
+    <select id="lensFrom" onchange="lensPin = null; lensExplicit = true; showLensHint();">
+      <option value="">solve own lens</option>
+    </select>
+  </label>
+  <span id="lensHint" class="hint" style="margin:0;font-size:.85em;color:#889;"></span>
+  <button class="primary" onclick="solve()">Solve &amp; preview</button>
+  <span id="statusLine" class="rms-info">—</span>
+  <span id="foldWarning" class="fold-warning" style="display:none;"></span>
+</div>
+
+<div class="points-section">
+  <h2>Saved calibration versions <span style="font-weight:normal;color:#889;font-size:.8em;">— this event &amp; camera</span></h2>
+  <p class="hint">Each version applies from its start match until the next version's start
+    match (in qual→playoff order). “event start” covers everything before the earliest
+    anchored version.</p>
+  <ul id="versionList" style="margin:0;padding-left:18px;color:#bcd;font-family:monospace;font-size:.85em;"></ul>
+</div>
+
+<div class="overlay-section">
+  <h2>Overlay (field structures + tags)</h2>
+  <p class="hint" id="overlayLegend">Green = carpet grid · cyan = hubs · orange = bumps · magenta = towers · pink = trenches</p>
+  <p class="hint" id="noOverlayMsg">Overlay appears here after a successful solve.</p>
+  <img id="overlayImg" src="" alt="">
+  <div id="partnerOverlayBox" style="display:none;margin-top:8px;">
+    <p class="hint" id="partnerOverlayTitle" style="margin:4px 0;"></p>
+    <img id="partnerOverlayImg" src="" alt="" style="max-width:100%;border:1px solid #334;background:#0a0a14;">
+  </div>
+</div>
+</div>
+</details>
+
+<details id="zonesDetails" class="section-details">
+<summary>Zones &amp; masks <span class="summary-note">— static-element zones, camera exclusion masks, top crop</span></summary>
+<div class="details-body">
+<p class="hint" style="margin:0 0 10px;">Zones are drawn on the top-down map and masks on the
+  broadcast frame — both live in <b>Manual correction</b>, which opens when you tick a draw box.</p>
+<div class="points-section">
+  <h2>Static-element zones <span style="font-weight:normal;color:#889;font-size:.8em;">— block robot false-positives</span></h2>
+  <p class="hint">
+    Tick <b>Draw zones</b>, then <b>drag a box on the map</b> around a field element that gets
+    misdetected as a robot (e.g. a fuel structure). A detection inside a zone can never start a
+    <i>new</i> robot track — but a real robot that drives in keeps tracking. Zones are in field
+    coordinates, so one box covers every camera. Remember to <b>Save</b>.
+  </p>
+  <div class="controls" style="margin-bottom:8px;">
+    <label><input type="checkbox" id="zoneMode"> Draw zones on map</label>
+    <button onclick="saveZones()">Save zones</button>
+    <button onclick="clearZones()">Clear all</button>
+    <span id="zoneStatus" class="hint"></span>
+  </div>
+  <ul id="zoneList" style="margin:0;padding-left:18px;color:#bcd;font-family:monospace;font-size:.85em;"></ul>
+</div>
+
+<div class="points-section">
+  <h2>Camera view exclusion masks <span style="font-weight:normal;color:#889;font-size:.8em;">— screen out background false-positives</span></h2>
+  <p class="hint">
+    Tick <b>Draw exclusion masks</b>, then <b>drag a box on the camera view (Broadcast frame)</b> to block out background regions. Detections inside these regions are completely ignored. Remember to <b>Save masks</b>.
+  </p>
+  <div class="controls" style="margin-bottom:8px;">
+    <label><input type="checkbox" id="maskMode"> Draw exclusion masks on frame</label>
+    <button onclick="saveMasks()">Save masks</button>
+    <button onclick="clearMasks()">Clear all</button>
+    <span id="maskStatus" class="hint"></span>
+  </div>
+  <ul id="maskList" style="margin:0;padding-left:18px;color:#bcd;font-family:monospace;font-size:.85em;"></ul>
+</div>
+
+<div class="points-section">
+  <h2>Robot-tracking top crop <span style="font-weight:normal;color:#c89b3c;font-size:.8em;">— disabled, under review</span></h2>
+  <p class="hint">
+    <b>Currently disabled.</b> Cropping the top airspace would block false positives up there, but
+    because SAM resizes every frame to a fixed square it also distorts robot aspect ratio (squished),
+    which may hurt tracking. Parked until we can evaluate that trade-off. The setting still saves, but
+    has no effect on tracking while disabled. (For speed, use the VRAM budget on the main page.)
+  </p>
+  <div class="controls" style="margin-bottom:8px;opacity:.55;">
+    <label>Top crop:
+      <input type="range" id="topCropRange" min="0" max="0.5" step="0.01" value="0" disabled
+             oninput="document.getElementById('topCropVal').textContent=(this.value*100).toFixed(0)+'%'; redrawFrame();">
+      <span id="topCropVal" style="font-family:monospace;color:#bcd;">0%</span>
+    </label>
+    <button onclick="saveTopCrop()" disabled>Save top crop</button>
+    <span id="topCropStatus" class="hint"></span>
+  </div>
+</div>
+</div>
+</details>
+
+<script>
+// ---- State ----
+let tagMap = {};          // {id: {x,y,z}}
+let field = {length: 16.541, width: 8.069};
+let tagMarkerGroups = null;  // per-season tag clusters from /api/calibration/tag-map
+let fieldSeasonName = '';    // e.g. "2025 REEFSCAPE" — the field the event is played on
+let baseImg = null, frameW = 0, frameH = 0, fScale = 1.0;
+let autoTags = {};        // {id: [[u,v]x4]}
+let manualTags = [];      // [{id, u, v}]
+let pendingPixel = null;  // {u, v} awaiting a map click
+let predictedTags = {};   // {id: [u,v]} where the current solve predicts each tag (one-click placement)
+const SNAP_PX = 90;       // a frame click this close (crop px) to a predicted label places that tag
+let pairPending = null;   // {ids:[a,b], click} — first click on a pair whose labels overlap
+let heldOut = new Set();  // ids marked as held-out for validation
+let mapScale = 1, mapW = 0, mapH = 0;
+const MAP_PAD = 16;
+// AdvantageScope top-down drawing for the event's field (tag-map "field2d"):
+// {meta, entry:{img, loaded}} or null. Images are cached per URL.
+let field2d = null;
+const field2dCache = {};
+const TAG_RADIUS = 9;
+const TAG_MIN_SPACING = 22;
+let tagDisplayPositions = {}; // display-only positions; calibration coordinates stay exact
+let zones = [];           // [[xmin,ymin,xmax,ymax], ...] in field meters
+let zoneDrag = null;      // {x0,y0,x1,y1} in map pixels while dragging
+let frameMasks = [];      // [[x,y,w,h], ...] in actual cropped frame coordinates
+let frameDrag = null;      // {x0,y0,x1,y1} in canvas pixels while dragging
+let eventMatches = [];    // matches of the loaded event (from /api/event/current)
+let calibVideos = [];     // selectable local videos (from /api/calibration/videos)
+let localMatchKeys = new Set();   // matches whose local footage the server reads first
+let lastVideoSel = '';    // the Video pick before the current change (restored on cancel)
+let driftMap = {};        // {camera: {match_key: {error_m, epoch, recalibrated}}}
+// Automatic-calibration review state (/api/calibration/auto/status).
+let autoRecords = {};     // {camera: auto record (without calibration)}
+let autoRunning = false;  // event-level "a run is in progress"
+let autoPollTimer = null;
+let autoExpanded = new Set();  // cameras whose preview is shown large
+let autoCardMsg = {};     // {camera: {text, err}} — survives the 3 s re-render
+let autoPreviewFailed = new Set();  // preview URLs that 404'd
+// The manual editor's frame/epoch restore is deferred while its <details> is
+// closed (it grabs a video frame — slow, and pointless when nobody looks at it).
+// manualStale = a restore is owed the next time the section opens.
+let manualStale = false;
+// Every frame load (grab / epoch restore / "Correct manually") takes a ticket;
+// a load whose ticket is no longer current drops its result, so a slow earlier
+// restore can never overwrite a newer one (e.g. the auto_tags preload).
+let frameLoadSeq = 0;
+// ?match= / ?camera= are applied once, on first load — not on every
+// populateMatchSelector() call (which used to snap the camera select back to
+// the URL's camera whenever the user picked another one).
+let urlCameraApplied = false, urlMatchApplied = false;
+
+// The event field is auto-filled once from the server's loaded event. When the app
+// loads a different event later (main page, another tab), a page still showing the
+// old one would keep reviewing / re-running the OLD event — so whenever the page
+// regains focus, re-check and start over on the new event. A manually typed event
+// is left alone.
+let eventAutoFilled = null;   // the event key last auto-filled from /api/event/current
+document.getElementById('event').addEventListener('input', () => { eventAutoFilled = null; });
+async function syncEventFromServer(){
+  if (!eventAutoFilled || autoEvent() !== eventAutoFilled) return;
+  try {
+    const r = await fetch('/api/event/current');
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j.event_key && j.event_key !== eventAutoFilled) {
+      location.replace(location.pathname);   // drop ?match= — it was for the old event
+    }
+  } catch(e){ /* offline: keep the current page */ }
+}
+window.addEventListener('focus', syncEventFromServer);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') syncEventFromServer();
+});
+
+(async function init(){
+  await fetchCurrentEvent(); await loadDrift(); await loadVideos(); populateMatchSelector();
+  await fetchTagMap(); drawMap(); await loadZones();
+  await loadAutoStatus();
+  // Manual correction opens itself for the drift-abort deep link (?match=) and
+  // when the event has no auto record at all (nothing to review).
+  const hasMatchParam = !!new URLSearchParams(location.search).get('match');
+  const noAuto = !Object.keys(autoRecords).length && !autoAnyRunning();
+  if (hasMatchParam || noAuto) openManual();
+  await refreshForSelection();
+})();
+
+// Switching camera or match restores the covering epoch's saved correspondences
+// (or grabs a fresh frame when that epoch has none). Drift markers in the match
+// list are per camera, so a camera switch also relabels the options.
+document.getElementById('camera').addEventListener('change', function(){ populateMatchSelector(); refreshForSelection(); });
+document.getElementById('matchSel').addEventListener('change', function(){ refreshForSelection(); });
+// Picking a video grabs a frame from it straight away (asks first when manual tags
+// would be lost; cancelling restores the previous pick).
+document.getElementById('videoSel').addEventListener('change', async function(){
+  const ok = await grabFrame();
+  if (ok === false && manualTags.length) this.value = lastVideoSel;
+  else lastVideoSel = this.value;
+});
+document.getElementById('event').addEventListener('change', async function(){
+  await loadVideos(); populateMatchSelector();
+});
+document.getElementById('videoUploadBtn').addEventListener('click', () => {
+  document.getElementById('videoUploadInput').click();
+});
+document.getElementById('videoUploadInput').addEventListener('change', function(){
+  const f = this.files && this.files[0];
+  this.value = '';
+  if (f) uploadVideo(f, false);
+});
+
+// Opening the manual editor: run any restore deferred while it was closed, and
+// redraw both canvases. (Canvas sizes come from the frame's natural size and a
+// fixed map width, not from layout, so they're right even when drawn hidden —
+// the redraw is belt-and-braces.)
+document.getElementById('manualDetails').addEventListener('toggle', function(){
+  if (!this.open) return;
+  if (manualStale) refreshForSelection();
+  redrawFrame(); drawMap();
+});
+function openManual(){
+  const d = document.getElementById('manualDetails');
+  if (!d.open) d.open = true;
+}
+// Zones are drawn on the map and masks on the frame, both inside Manual
+// correction — ticking either draw box opens it.
+['zoneMode', 'maskMode'].forEach(id => {
+  document.getElementById(id).addEventListener('change', function(){
+    if (this.checked) openManual();
+  });
+});
+
+// The match a frame-grab/solve refers to ('' = none selected), and whether that
+// match has a TBA-linked video we can pull frames from.
+function selectedMatch(){ return document.getElementById('matchSel').value; }
+function selectedMatchVideoKey(){
+  const k = selectedMatch();
+  const m = eventMatches.find(m => m.key === k);
+  return m ? m.video_key : null;
+}
+// The server reads the match's local footage first, then its TBA stream.
+function selectedMatchHasFootage(){
+  return !!selectedMatch() && (localMatchKeys.has(selectedMatch()) || !!selectedMatchVideoKey());
+}
+// The picked video's repo-relative path ('' = the match's own video).
+function selectedVideo(){ return document.getElementById('videoSel').value; }
+
+// Human label for a frame source ({match_key, video_path}).
+function frameSourceLabel(src){
+  if (src && src.video_path){
+    const v = calibVideos.find(v => v.path === src.video_path);
+    return 'video ' + (v ? v.name : src.video_path.split('/').pop());
+  }
+  if (src && src.match_key)
+    return src.match_key + (localMatchKeys.has(src.match_key) ? ' (local footage)' : ' (TBA stream)');
+  return 'default test video';
+}
+
+function fmtBytes(n){
+  if (!(n > 0)) return '';
+  return n >= 1e9 ? (n/1e9).toFixed(2) + ' GB' : Math.round(n/1e6) + ' MB';
+}
+
+// Selectable local videos for the Video dropdown + the 💾 local-footage markers.
+async function loadVideos(selectPath){
+  const event = autoEvent();
+  try {
+    const r = await fetch('/api/calibration/videos' + (event ? '?event=' + encodeURIComponent(event) : ''));
+    if (!r.ok) return;
+    calibVideos = (await r.json()).videos || [];
+  } catch(e){ return; }
+  localMatchKeys = new Set(calibVideos.filter(v => v.match_default).map(v => v.match_key));
+  const sel = document.getElementById('videoSel');
+  const keep = selectPath || sel.value;
+  while (sel.options.length > 1) sel.remove(1);
+  [...sel.querySelectorAll('optgroup')].forEach(g => g.remove());
+  const groups = [
+    [`This event (${event || '—'})`, v => v.event_match],
+    ['Other local footage', v => !v.event_match && v.source === 'footage'],
+    ['Main-page uploads', v => !v.event_match && v.source === 'upload'],
+  ];
+  for (const [title, pick] of groups){
+    const vids = calibVideos.filter(pick);
+    if (!vids.length) continue;
+    const g = document.createElement('optgroup'); g.label = title;
+    for (const v of vids){
+      const o = document.createElement('option');
+      o.value = v.path;
+      const who = v.source === 'upload'
+        ? `${v.match_key || v.label || 'upload'} · ${v.name.slice(0, 14)}…` : v.name;
+      o.textContent = (v.event_match ? '💾 ' : '') + who + '  (' + fmtBytes(v.size)
+        + (v.source === 'footage' && v.dir !== 'test_footage' ? ', ' + v.dir : '') + ')';
+      o.title = v.path + (v.label ? ' — ' + v.label : '');
+      g.appendChild(o);
+    }
+    sel.appendChild(g);
+  }
+  if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
+  else sel.value = '';
+  lastVideoSel = sel.value;
+}
+
+// Upload a video into data/test_footage/ (progress in the status line), then
+// select it and grab a frame. 409 = the name exists: ask before overwriting.
+function uploadVideo(file, force){
+  const fd = new FormData();
+  fd.append('file', file);
+  const asMatch = document.getElementById('videoUploadAsMatch').checked;
+  if (asMatch){
+    if (!selectedMatch()){ setStatus('Pick a match first to name the upload after it.', 'rms-warn'); return; }
+    fd.append('match_key', selectedMatch());
+  }
+  if (force) fd.append('force', 'true');
+  const btn = document.getElementById('videoUploadBtn');
+  btn.disabled = true;
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/calibration/videos/upload');
+  xhr.setRequestHeader('X-FRC-Calibrate', '1');  // CSRF guard (server requires it)
+  xhr.upload.onprogress = (e) => {
+    if (e.lengthComputable)
+      setStatus(`Uploading ${file.name}: ${Math.round(100*e.loaded/e.total)}% `
+        + `(${fmtBytes(e.loaded)} / ${fmtBytes(e.total)})`, 'rms-info');
+  };
+  xhr.onerror = () => { btn.disabled = false; setStatus('Upload failed (network error).', 'rms-err'); };
+  xhr.onload = async () => {
+    btn.disabled = false;
+    let j = {};
+    try { j = JSON.parse(xhr.responseText); } catch(e){ /* non-JSON error */ }
+    if (xhr.status === 409 && j.exists){
+      if (confirm(`${j.path} already exists. Overwrite it?`)) uploadVideo(file, true);
+      else setStatus('Upload cancelled: file exists.', 'rms-warn');
+      return;
+    }
+    if (xhr.status !== 200 || j.error){
+      setStatus('Upload failed: ' + (j.error || xhr.status), 'rms-err'); return;
+    }
+    await loadVideos(j.path);
+    populateMatchSelector();
+    setStatus(`Uploaded ${j.path} (${fmtBytes(j.size)}${j.duration_s ? ', ' + j.duration_s + ' s' : ''}) — grabbing a frame…`, 'rms-info');
+    const ok = await grabFrame();
+    if (ok === false && manualTags.length) {
+      document.getElementById('videoSel').value = lastVideoSel;
+    } else lastVideoSel = document.getElementById('videoSel').value;
+  };
+  setStatus(`Uploading ${file.name}…`, 'rms-info');
+  xhr.send(fd);
+}
+
+// FRC match order (qual before playoff, then set/match number) — mirrors the
+// server's match_order.match_sort_key so the dropdown lists matches in epoch order.
+const LEVEL_RANK = {qm:0, ef:1, qf:2, sf:3, f:4};
+function matchSortKey(m){
+  return [(LEVEL_RANK[m.comp_level] ?? 99),
+          m.comp_level==='qm' ? 0 : (m.set_number||0),
+          m.match_number||0];
+}
+function matchLabel(m){
+  const lvl = m.comp_level === 'qm' ? `Qual ${m.match_number}`
+    : `${(m.comp_level||'').toUpperCase()}${m.set_number||''}-${m.match_number}`;
+  // A recorded drift failure for the selected camera flags the match with ❌
+  // until a new calibration epoch covers it (or a later drift check passes).
+  const cam = document.getElementById('camera').value;
+  const rec = (driftMap[cam] || {})[m.key];
+  const bad = rec && !rec.recalibrated;
+  // A staged auto-fix takes the 🔧 marker (approve/reject below); an un-fixed
+  // drift keeps ❌; otherwise 💾 (local footage, read first) / ▶ (TBA video) / blank.
+  const icon = (bad && rec.autofix_pending) ? '🔧 '
+             : bad ? '❌ '
+             : localMatchKeys.has(m.key) ? '💾 '
+             : (m.video_key ? '▶ ' : '');
+  const suffix = bad ? `  — drift ${rec.error_m} m${rec.autofix_pending ? ' · auto-fix ready' : ''}` : '';
+  return icon + lvl + `  (${m.key})` + suffix;
+}
+
+async function loadDrift(){
+  const event = document.getElementById('event').value.trim();
+  if (!event) return;
+  try {
+    const r = await fetch('/api/calibration/drift?event=' + encodeURIComponent(event));
+    const j = await r.json();
+    driftMap = j.drift || {};
+  } catch(e){ /* keep whatever we had */ }
+}
+function populateMatchSelector(){
+  const sel = document.getElementById('matchSel');
+  const keep = sel.value;
+  while (sel.options.length > 1) sel.remove(1);
+  const sorted = eventMatches.slice().sort((a,b) => {
+    const ka = matchSortKey(a), kb = matchSortKey(b);
+    for (let i=0;i<3;i++){ if (ka[i]!==kb[i]) return ka[i]-kb[i]; }
+    return 0;
+  });
+  for (const m of sorted){
+    const o = document.createElement('option');
+    o.value = m.key; o.textContent = matchLabel(m);
+    sel.appendChild(o);
+  }
+  // Preselect from ?match= / ?camera= (the drift-check error names both) or
+  // restore the previous selection across event refetches.
+  const params = new URLSearchParams(location.search);
+  const urlMatch = urlMatchApplied ? null : params.get('match');
+  const want = keep || urlMatch;
+  if (want && [...sel.options].some(o => o.value === want)){
+    sel.value = want;
+    if (want === urlMatch) urlMatchApplied = true;
+  }
+  if (!urlCameraApplied){
+    urlCameraApplied = true;
+    const cam = params.get('camera');
+    if (cam && [...document.getElementById('camera').options].some(o => o.value === cam))
+      document.getElementById('camera').value = cam;
+  }
+}
+
+async function fetchCurrentEvent(){
+  // Save the calibration under the EVENT THE APP HAS LOADED — otherwise inference
+  // (which looks up the live event key) won't find it. Falls back to the manual field.
+  try {
+    const r = await fetch('/api/event/current');
+    if (!r.ok) { setStatus('No event loaded — calibration will save under "'
+      + document.getElementById('event').value + '". Load the event first.', 'rms-warn'); return; }
+    const j = await r.json();
+    if (j.event_key){
+      eventAutoFilled = j.event_key;
+      document.getElementById('event').value = j.event_key;
+      document.getElementById('event').title = 'Auto-filled from the loaded event ('
+        + (j.event_name || j.event_key) + ')';
+    }
+    eventMatches = j.matches || [];
+    populateMatchSelector();
+  } catch(e){ /* keep the manual default */ }
+}
+
+async function fetchTagMap(){
+  // The event's field follows its year (2025xxx -> 2025 REEFSCAPE layout).
+  const ev = autoEvent();
+  try {
+    const r = await fetch('/api/calibration/tag-map'
+                          + (ev ? '?event=' + encodeURIComponent(ev) : ''));
+    const j = await r.json();
+    fieldSeasonName = (j.season_info && j.season_info.name) || '';
+    if (j.error){ tagMap = {}; setField2d(null); setStatus(j.error, 'rms-warn'); return; }
+    tagMap = j.tags || {}; field = j.field || field;
+    setField2d(j.field2d);
+    tagMarkerGroups = j.marker_groups || null;
+    renderOverlayLegend(j.wireframe_legend);
+  } catch(e){ setStatus('Could not load tag map: '+e.message,'rms-err'); }
+}
+
+function setField2d(meta){
+  if (!meta || !meta.url){ field2d = null; return; }
+  let e = field2dCache[meta.url];
+  if (!e){
+    const img = new Image();
+    e = field2dCache[meta.url] = {img, loaded: false};
+    img.onload = () => { e.loaded = true; if (field2d && field2d.entry === e) drawMap(); };
+    img.src = meta.url;
+  }
+  field2d = {meta, entry: e};
+}
+
+// Draw the field drawing so its carpet rect lands on fieldToMap's [0,L]x[0,W],
+// extended by MAP_PAD on every side (walls + driver-station edge show in the pad).
+function drawField2d(ctx, canvas){
+  const m = field2d.meta, [tlx, tly] = m.field_top_left_px, [brx, bry] = m.field_bottom_right_px;
+  const kx = (brx - tlx) / field.length, ky = (bry - tly) / field.width;  // image px per m
+  const pad = MAP_PAD / mapScale;
+  // Some drawings have < pad of margin: the clipped strip stays dark.
+  ctx.fillStyle = '#0a0a14'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(field2d.entry.img, tlx - pad * kx, tly - pad * ky,
+                (field.length + 2 * pad) * kx, (field.width + 2 * pad) * ky,
+                0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(8,8,18,0.45)';   // dim so tag markers and zones stand out
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+// The overlay legend follows the event's field: the server lists the colours
+// hud_draw actually draws (2026 hubs/bumps/towers/trenches, 2025 reef/barge/...).
+function renderOverlayLegend(items){
+  const el = document.getElementById('overlayLegend');
+  if (!el || !Array.isArray(items) || !items.length) return;
+  el.textContent = '';
+  items.forEach((it, i) => {
+    if (i) el.appendChild(document.createTextNode(' · '));
+    const sw = document.createElement('span');
+    sw.style.cssText = 'display:inline-block;width:.8em;height:.8em;margin-right:.3em;'
+                     + 'vertical-align:middle;border:1px solid #445;background:'
+                     + (/^#[0-9a-f]{6}$/i.test(it.color) ? it.color : '#888');
+    el.appendChild(sw);
+    el.appendChild(document.createTextNode(String(it.label)));
+  });
+}
+
+// ---- Map oriented to match THIS camera ----
+// Verified against the auto-detected tags: red end (x=L) lands at high image-u (right),
+// blue end (x=0) at low image-u (left); near/scoring side (y=0) is at the bottom of the
+// image. So screen-x tracks x (NO horizontal flip), and since canvas-y is down we use
+// (W - y) so y=0 sits at the bottom. (A full 180° rotation would also mirror x, which
+// makes every manual pick land on the wrong tag — that was the earlier bug.)
+function fieldToMap(x, y){
+  return [MAP_PAD + x * mapScale,
+          MAP_PAD + (field.width - y) * mapScale];
+}
+
+function layoutTagMarkers(){
+  tagDisplayPositions = {};
+  for (const [id, t] of Object.entries(tagMap)){
+    const [x,y] = fieldToMap(t.x, t.y);
+    tagDisplayPositions[id] = {x,y};
+  }
+
+  // Keep each field element's original tag pattern, but uniformly enlarge it
+  // around its center just enough to make neighboring markers clickable.
+  const groups = tagMarkerGroups || [
+    ['2','3','4','5','8','9','10','11'],       // red hub
+    ['18','19','20','21','24','25','26','27'], // blue hub
+    ['1','12'], ['6','7'], ['17','28'], ['22','23'], // trenches
+    ['13','14'], ['15','16'], ['29','30'], ['31','32'], // wall structures
+  ];
+  for (const ids of groups){
+    const points = ids.filter(id => tagDisplayPositions[id]).map(id => tagDisplayPositions[id]);
+    if (points.length < 2) continue;
+    const cx = points.reduce((sum,p) => sum+p.x, 0) / points.length;
+    const cy = points.reduce((sum,p) => sum+p.y, 0) / points.length;
+    let nearest = Infinity;
+    for (let i=0; i<points.length; i++){
+      for (let j=i+1; j<points.length; j++){
+        nearest = Math.min(nearest, Math.hypot(points[i].x-points[j].x,
+                                               points[i].y-points[j].y));
+      }
+    }
+    const scale = Math.max(1, TAG_MIN_SPACING / nearest);
+    for (const id of ids){
+      const p = tagDisplayPositions[id];
+      if (!p) continue;
+      p.x = cx + (p.x-cx)*scale;
+      p.y = cy + (p.y-cy)*scale;
+    }
+  }
+}
+
+function drawMap(){
+  const canvas = document.getElementById('mapCanvas');
+  const targetW = 520;
+  mapScale = targetW / field.length;
+  mapW = targetW; mapH = field.width * mapScale;
+  canvas.width = mapW + 2*MAP_PAD; canvas.height = mapH + 2*MAP_PAD;
+  const ctx = canvas.getContext('2d');
+  if (field2d && field2d.entry.loaded){
+    drawField2d(ctx, canvas);
+  } else {
+    ctx.fillStyle = '#0a0a14'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    // field rectangle (corners 0,0 and L,W under the flip)
+    ctx.strokeStyle = '#445'; ctx.lineWidth = 1;
+    const c1 = fieldToMap(0,0), c2 = fieldToMap(field.length, field.width);
+    ctx.strokeRect(Math.min(c1[0],c2[0]), Math.min(c1[1],c2[1]),
+                   Math.abs(c2[0]-c1[0]), Math.abs(c2[1]-c1[1]));
+    // midline
+    const m1 = fieldToMap(field.length/2, 0), m2 = fieldToMap(field.length/2, field.width);
+    ctx.beginPath(); ctx.moveTo(m1[0],m1[1]); ctx.lineTo(m2[0],m2[1]);
+    ctx.strokeStyle='#334'; ctx.stroke();
+  }
+  layoutTagMarkers();
+  // tags
+  const used = usedIds();
+  for (const [id, t] of Object.entries(tagMap)){
+    const p = tagDisplayPositions[id];
+    const mx=p.x, my=p.y;
+    const isUsed = used.has(parseInt(id));
+    ctx.beginPath(); ctx.arc(mx,my,TAG_RADIUS,0,2*Math.PI);
+    ctx.fillStyle = isUsed ? 'rgba(96,255,144,0.9)' : 'rgba(150,160,180,0.55)';
+    ctx.fill(); ctx.strokeStyle='#0a0a14'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.font='bold 10px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle = isUsed ? '#102818' : '#10131d';
+    ctx.fillText(id, mx, my+0.5);
+  }
+  ctx.textAlign='start'; ctx.textBaseline='alphabetic';
+  if (fieldSeasonName){
+    ctx.fillStyle='#8890a8'; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    ctx.fillText(fieldSeasonName + ' field', canvas.width - MAP_PAD, canvas.height - 3);
+    ctx.textAlign='start';
+  }
+  drawZonesOnMap(ctx);
+  if (pendingPixel){
+    ctx.fillStyle='#ffd060'; ctx.font='12px sans-serif';
+    ctx.fillText('pick the tag for the pending frame click', MAP_PAD, 12);
+  }
+}
+
+function drawZonesOnMap(ctx){
+  zones.forEach((z,i) => {
+    const a = fieldToMap(z[0], z[1]), b = fieldToMap(z[2], z[3]);
+    const x=Math.min(a[0],b[0]), y=Math.min(a[1],b[1]);
+    const w=Math.abs(b[0]-a[0]), h=Math.abs(b[1]-a[1]);
+    ctx.fillStyle='rgba(255,120,40,0.20)'; ctx.fillRect(x,y,w,h);
+    ctx.strokeStyle='rgba(255,120,40,0.95)'; ctx.lineWidth=2; ctx.strokeRect(x,y,w,h);
+    ctx.fillStyle='#ffb070'; ctx.font='11px monospace'; ctx.fillText('zone '+(i+1), x+3, y+12);
+  });
+  if (zoneDrag){
+    const x=Math.min(zoneDrag.x0,zoneDrag.x1), y=Math.min(zoneDrag.y0,zoneDrag.y1);
+    const w=Math.abs(zoneDrag.x1-zoneDrag.x0), h=Math.abs(zoneDrag.y1-zoneDrag.y0);
+    ctx.strokeStyle='rgba(255,180,80,0.9)'; ctx.lineWidth=1.5;
+    ctx.setLineDash([5,4]); ctx.strokeRect(x,y,w,h); ctx.setLineDash([]);
+  }
+}
+
+// Inverse of fieldToMap: map-canvas pixels -> field meters.
+function mapToField(px, py){
+  return [(px - MAP_PAD) / mapScale, field.width - (py - MAP_PAD) / mapScale];
+}
+function usedIds(){
+  const s = new Set(Object.keys(autoTags).map(Number));
+  manualTags.forEach(m => s.add(m.id));
+  return s;
+}
+
+// ---- Frame ----
+// The source of the frame currently on screen. Solve overlays and tag refines
+// must read THIS frame (not the live selector/timestamp inputs) so pixel
+// correspondences always line up with what the user is looking at.
+let currentFrameSource = {match_key: null, video_path: null, timestamp: 75};
+
+// Resolves true once the frame is on screen; false on error, cancel, or when a
+// newer frame load superseded this one (opts.seq = the caller's ticket; a
+// direct call takes its own).
+function aggregateFrames(){
+  const cb = document.getElementById('aggregateFrames');
+  return !!(cb && cb.checked);
+}
+async function grabFrame(opts){
+  opts = opts || {};
+  const ts = (opts.ts != null) ? opts.ts
+           : (parseFloat(document.getElementById('timestamp').value) || 75);
+  if (!opts.silent && manualTags.length &&
+      !confirm('Grabbing a new frame clears manual tags. Continue?')) return false;
+  const seq = (opts.seq != null) ? opts.seq : ++frameLoadSeq;
+  // Source: an explicit opts.videoPath / opts.matchKey (restoring a saved frame),
+  // else the Video pick, else the selected match when it has footage (local or
+  // TBA); otherwise the default source (the epoch anchor still applies).
+  let vp, mk;
+  if (opts.videoPath !== undefined || opts.matchKey !== undefined){
+    vp = opts.videoPath || null;
+    mk = vp ? null : (opts.matchKey || null);
+  } else {
+    vp = selectedVideo() || null;
+    mk = vp ? null : (selectedMatchHasFootage() ? selectedMatch() : null);
+  }
+  const srcLabel = frameSourceLabel({match_key: mk, video_path: vp});
+  setStatus((mk && !localMatchKeys.has(mk))
+    ? `Grabbing frame from ${mk}… (first grab resolves the stream, ~5 s)`
+    : `Grabbing frame from ${srcLabel}…`, 'rms-info');
+  try {
+    const r = await fetch('/api/calibration/frame', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({timestamp:ts, camera: document.getElementById('camera').value,
+        event: autoEvent(), match_key: mk, video_path: vp, aggregate: aggregateFrames()})});
+    const j = await r.json();
+    if (seq !== frameLoadSeq) return false;
+    if (j.error){ setStatus(`Frame error (${srcLabel}): ` + j.error,'rms-err'); return false; }
+    autoTags = j.detected_tags || {}; manualTags = []; pendingPixel = null; predictedTags = {}; pairPending = null;
+    currentFrameSource = {match_key: mk, video_path: vp, timestamp: ts};
+    document.getElementById('frameSource').textContent = `${srcLabel} @ ${ts} s`
+      + (j.aggregated ? ' (median)' : '');
+    return await new Promise(resolve => {
+      const img = new Image();
+      img.onload = async function(){
+        if (seq !== frameLoadSeq){ resolve(false); return; }
+        frameW = img.naturalWidth; frameH = img.naturalHeight;
+        const canvas = document.getElementById('frameCanvas');
+        const maxW = 760; fScale = Math.min(1, maxW / frameW);
+        canvas.width = Math.round(frameW*fScale); canvas.height = Math.round(frameH*fScale);
+        baseImg = img;
+        await loadMasks();
+        await loadTopCrop();
+        redrawFrame(); drawMap(); renderRows();
+        setStatus(`Frame grabbed from ${srcLabel} @ ${ts} s. ${Object.keys(autoTags).length} tags auto-detected.`,'rms-info');
+        resolve(true);
+      };
+      img.onerror = () => resolve(false);
+      img.src = 'data:image/jpeg;base64,' + j.frame;
+    });
+  } catch(e){ setStatus('Fetch error: '+e.message,'rms-err'); return false; }
+}
+
+// On page load / camera switch / match switch: if the covering epoch stored its
+// solve inputs, restore them onto the SAME frame they were clicked on and re-run
+// a dry-run solve so the overlay preview appears. Otherwise just grab fresh.
+async function refreshForSelection(){
+  // a new camera / match: the server's lens default applies again unless the
+  // restored epoch below carries its own lens choice
+  lensExplicit = false; lensPin = null;
+  showFoldWarning(null);
+  loadVersions();
+  refreshAutofix();
+  // Frame restore only while the manual editor is open; otherwise owe it.
+  if (!document.getElementById('manualDetails').open){ manualStale = true; return; }
+  manualStale = false;
+  const seq = ++frameLoadSeq;
+  const event = document.getElementById('event').value.trim();
+  const camera = document.getElementById('camera').value.trim();
+  let epoch = null;
+  if (event && camera){
+    try {
+      const r = await fetch(`/api/calibration/epoch?event=${encodeURIComponent(event)}`
+        + `&camera=${encodeURIComponent(camera)}`
+        + `&match=${encodeURIComponent(selectedMatch())}`);
+      if (r.ok) epoch = (await r.json()).version;
+    } catch(e){ /* fall through to a fresh grab */ }
+  }
+  if (seq !== frameLoadSeq) return;
+  const src = epoch && epoch.source;
+  if (!src){ await grabFrame({silent:true, seq}); return; }
+  if (src.timestamp != null) document.getElementById('timestamp').value = src.timestamp;
+  await grabFrame({matchKey: src.match_key || null, videoPath: src.video_path || null,
+                   ts: src.timestamp, silent: true, seq});
+  if (seq !== frameLoadSeq) return;
+  autoTags = src.auto_tags || {};
+  manualTags = src.manual_tags || [];
+  heldOut = new Set(src.holdout_ids || []);
+  setLensFrom(lensValueOfSource(src), lensPinOfSource(src));   // re-preview with the same lens
+  pendingPixel = null;
+  redrawFrame(); drawMap(); renderRows();
+  const span = epoch.start_match ? `from ${epoch.start_match} →` : 'event start →';
+  setStatus(`Loaded epoch ${epoch.version_id} (${span}) — rendering preview…`,'rms-info');
+  await solve({dryRun: true});
+}
+
+function redrawFrame(){
+  const canvas = document.getElementById('frameCanvas');
+  const ctx = canvas.getContext('2d');
+  if (!baseImg) return;
+  ctx.drawImage(baseImg,0,0,canvas.width,canvas.height);
+  
+  // Draw exclusion masks (in transparent red/orange)
+  frameMasks.forEach((m, i) => {
+    const x = m[0] * fScale;
+    const y = m[1] * fScale;
+    const w = m[2] * fScale;
+    const h = m[3] * fScale;
+    ctx.fillStyle = 'rgba(255, 60, 60, 0.2)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(255, 60, 60, 0.8)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = '#ff8080';
+    ctx.font = '10px monospace';
+    ctx.fillText('mask ' + (i+1), x + 3, y + 12);
+  });
+
+  // Robot-tracking top-crop band: the airspace SAM ignores during tracking.
+  const cropEl = document.getElementById('topCropRange');
+  const cropFrac = cropEl ? (parseFloat(cropEl.value) || 0) : 0;
+  if (cropFrac > 0) {
+    const bandH = cropFrac * canvas.height;
+    ctx.fillStyle = 'rgba(20, 30, 60, 0.55)';
+    ctx.fillRect(0, 0, canvas.width, bandH);
+    // diagonal hatch, clipped to the band height
+    ctx.strokeStyle = 'rgba(120, 160, 255, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = -bandH; x < canvas.width; x += 14) {
+      ctx.moveTo(x, 0); ctx.lineTo(x + bandH, bandH);
+    }
+    ctx.stroke();
+    // solid boundary line
+    ctx.strokeStyle = 'rgba(120, 200, 255, 0.95)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, bandH); ctx.lineTo(canvas.width, bandH); ctx.stroke();
+    // label (inside the band if tall enough, otherwise just below the line)
+    const label = `robot tracking ignores top ${(cropFrac*100).toFixed(0)}%`;
+    ctx.font = '11px monospace';
+    const ly = bandH > 22 ? bandH - 8 : bandH + 14;
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(4, ly - 11, ctx.measureText(label).width + 6, 14);
+    ctx.fillStyle = '#bfe0ff'; ctx.fillText(label, 7, ly);
+  }
+
+  // Draw active mask drag
+  if (frameDrag) {
+    const x = Math.min(frameDrag.x0, frameDrag.x1);
+    const y = Math.min(frameDrag.y0, frameDrag.y1);
+    const w = Math.abs(frameDrag.x1 - frameDrag.x0);
+    const h = Math.abs(frameDrag.y1 - frameDrag.y0);
+    ctx.strokeStyle = 'rgba(255, 100, 100, 0.9)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.strokeRect(x, y, w, h);
+    ctx.setLineDash([]);
+  }
+
+  // predicted positions of tags not placed yet: click near one to place it
+  const placed = new Set([...Object.keys(autoTags).map(Number), ...manualTags.map(m => m.id)]);
+  for (const [sid, uv] of Object.entries(predictedTags)){
+    const id = Number(sid);
+    if (placed.has(id)) continue;
+    const x = uv[0]*fScale, y = uv[1]*fScale;
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, 2*Math.PI);
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(255,160,40,0.95)'; ctx.lineWidth = 2;
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.font = 'bold 12px monospace';
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x + 7, y - 17, ctx.measureText(sid).width + 4, 14);
+    ctx.fillStyle = '#ffa028'; ctx.fillText(sid, x + 9, y - 6);
+  }
+  // auto tag quads
+  ctx.lineWidth = 2;
+  for (const [id, corners] of Object.entries(autoTags)){
+    ctx.strokeStyle = 'rgba(96,255,144,0.95)'; ctx.beginPath();
+    corners.forEach((c,i) => { const x=c[0]*fScale, y=c[1]*fScale;
+      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+    ctx.closePath(); ctx.stroke();
+    const cx = corners.reduce((a,c)=>a+c[0],0)/4*fScale;
+    const cy = corners.reduce((a,c)=>a+c[1],0)/4*fScale;
+    ctx.fillStyle='#80ffb4'; ctx.font='bold 12px monospace'; ctx.fillText(id, cx-6, cy+4);
+  }
+  // manual markers
+  manualTags.forEach(m => {
+    const x=m.u*fScale, y=m.v*fScale;
+    ctx.beginPath(); ctx.arc(x,y,5,0,2*Math.PI);
+    ctx.fillStyle='rgba(255,208,96,0.95)'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.stroke();
+    ctx.fillStyle='#ffd060'; ctx.font='bold 12px monospace'; ctx.fillText(m.id, x+7, y-6);
+  });
+  if (pairPending){
+    const x = pairPending.click.u*fScale, y = pairPending.click.v*fScale;
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, 2*Math.PI);
+    ctx.strokeStyle = '#ffa028'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  // pending
+  if (pendingPixel){
+    const x=pendingPixel.u*fScale, y=pendingPixel.v*fScale;
+    ctx.beginPath(); ctx.arc(x,y,7,0,2*Math.PI);
+    ctx.strokeStyle='#ffd060'; ctx.lineWidth=2; ctx.stroke();
+  }
+}
+
+document.getElementById('frameCanvas').addEventListener('click', async function(e){
+  if (document.getElementById('maskMode').checked) return;
+  if (!baseImg) return;
+  const rect = this.getBoundingClientRect();
+  const click = {u: Math.round((e.clientX-rect.left)/fScale),
+                 v: Math.round((e.clientY-rect.top)/fScale)};
+  // ONE-CLICK placement: a click near an orange predicted label places that tag
+  // (Shift-click keeps the old frame-then-map flow, e.g. to pick a different id).
+  if (!e.shiftKey){
+    // Second click of an overlapping pair: order the two clicks along the wall the
+    // way the prediction orders the two tags (positions may be off; order is not).
+    if (pairPending){
+      const [a, b] = pairPending.ids, pa = predictedTags[a], pb = predictedTags[b];
+      const ax = [pb[0]-pa[0], pb[1]-pa[1]];
+      const c1 = pairPending.click, c2 = click;
+      const s1 = c1.u*ax[0] + c1.v*ax[1], s2 = c2.u*ax[0] + c2.v*ax[1];
+      pairPending = null;
+      const [ca, cb] = s1 <= s2 ? [c1, c2] : [c2, c1];
+      await placeTag(a, ca, false);
+      await placeTag(b, cb, true);
+      return;
+    }
+    const opts = clickOptions(click);
+    if (opts.length === 1){ await applyOption(opts[0], click); return; }
+    if (opts.length > 1){ showChooser(opts, click, e); return; }
+  }
+  hideChooser();
+  pendingPixel = click;
+  document.getElementById('frameHint').textContent =
+    'Pending click set — now click the matching tag on the map →';
+  redrawFrame(); drawMap();
+});
+
+// Candidates for a frame click: every unplaced predicted tag within SNAP_PX, with tags
+// of one physical PAIR (same wall, <= 0.6 m apart) merged into a single pair option.
+// Nearest first. The prediction can be tens of px off — when several candidates are
+// near, the operator picks (a wrong id still fits the solve, so we never guess).
+function clickOptions(click){
+  const placed = new Set([...Object.keys(autoTags).map(Number), ...manualTags.map(m => m.id)]);
+  const near = Object.entries(predictedTags)
+    .map(([sid, uv]) => ({id: Number(sid), uv, d: Math.hypot(uv[0]-click.u, uv[1]-click.v)}))
+    .filter(o => !placed.has(o.id) && o.d < SNAP_PX).sort((x, y) => x.d - y.d);
+  const used = new Set(), out = [];
+  for (const o of near){
+    if (used.has(o.id)) continue;
+    const mate = near.find(q => q.id !== o.id && !used.has(q.id) && isPair(o.id, q.id));
+    if (mate){
+      used.add(o.id); used.add(mate.id);
+      const ids = [Math.min(o.id, mate.id), Math.max(o.id, mate.id)];
+      out.push({kind: 'pair', ids, d: Math.min(o.d, mate.d)});
+    } else {
+      used.add(o.id); out.push({kind: 'single', ids: [o.id], d: o.d});
+    }
+  }
+  return out;
+}
+
+function isPair(a, b){
+  const ta = tagMap[a], tb = tagMap[b];
+  return !!(ta && tb && Math.hypot(ta.x-tb.x, ta.y-tb.y) <= 0.6 && Math.abs((ta.z||0)-(tb.z||0)) <= 0.05);
+}
+
+async function applyOption(opt, click){
+  hideChooser();
+  if (opt.kind === 'single'){ await placeTag(opt.ids[0], click, true); return; }
+  pairPending = {ids: opt.ids, click};
+  redrawFrame();
+  setStatus(`Pair ${opt.ids[0]} / ${opt.ids[1]}: now click the OTHER tag of the pair — the `
+    + `ids follow the tags' order along the wall.`, 'rms-info');
+}
+
+function showChooser(opts, click, e){
+  const box = document.getElementById('tagChooser');
+  box.replaceChildren();
+  const h = document.createElement('div'); h.className = 'hint';
+  h.textContent = 'Which tag did you click? (nearest prediction first)';
+  box.appendChild(h);
+  opts.forEach(o => {
+    const b = document.createElement('button');
+    const t = tagMap[o.ids[0]] || {};
+    b.textContent = (o.kind === 'pair' ? `${o.ids[0]} / ${o.ids[1]} (pair)` : `tag ${o.ids[0]}`)
+      + (t.x != null ? ` · field (${(+t.x).toFixed(1)}, ${(+t.y).toFixed(1)})` : '');
+    b.onclick = (ev) => { ev.stopPropagation(); applyOption(o, click); };
+    box.appendChild(b);
+  });
+  const cancel = document.createElement('button'); cancel.textContent = 'Cancel';
+  cancel.onclick = (ev) => { ev.stopPropagation(); hideChooser(); };
+  box.appendChild(cancel);
+  const cv = document.getElementById('frameCanvas');
+  box.style.left = Math.min(click.u*fScale + 12, cv.width - 230) + 'px';
+  box.style.top = Math.max(0, click.v*fScale - 20) + 'px';
+  box.style.display = 'flex';
+}
+
+function hideChooser(){ const b = document.getElementById('tagChooser'); if (b) b.style.display = 'none'; }
+
+function nearestPredicted(click){
+  const placed = new Set([...Object.keys(autoTags).map(Number), ...manualTags.map(m => m.id)]);
+  let best = null, bestD = SNAP_PX * SNAP_PX;
+  for (const [sid, uv] of Object.entries(predictedTags)){
+    const id = Number(sid);
+    if (placed.has(id)) continue;
+    const d = (uv[0]-click.u)**2 + (uv[1]-click.v)**2;
+    if (d < bestD){ bestD = d; best = id; }
+  }
+  return best;
+}
+
+// Place tag ``id`` at a clicked pixel: snap to sub-pixel corners when the ROI decoder
+// can read it, else keep the click as a centre point. ``preview``: then re-solve as a
+// dry run so the overlay and the remaining orange labels move to the improved fit.
+async function placeTag(id, px, preview){
+  const camera = document.getElementById('camera').value;
+  setStatus(`Placing tag ${id}…`, 'rms-info');
+  let refined = null;
+  try {
+    const rr = await fetch('/api/calibration/refine-tag', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({camera, timestamp: currentFrameSource.timestamp,
+        u: px.u, v: px.v, id, aggregate: aggregateFrames(), event: autoEvent(),
+        match_key: currentFrameSource.match_key,
+        video_path: currentFrameSource.video_path})});
+    refined = (await rr.json()).corners;   // [[u,v]x4] or null
+  } catch(e) { /* centre point below */ }
+  manualTags = manualTags.filter(m => m.id !== id);
+  if (refined){
+    autoTags[String(id)] = refined;
+  } else {
+    manualTags.push({id, u: px.u, v: px.v});
+  }
+  pendingPixel = null;
+  document.getElementById('frameHint').textContent =
+    'Click near an orange label to place that tag (Shift-click: pick the id on the map) →';
+  redrawFrame(); drawMap(); renderRows();
+  const how = refined ? '4 corners (decoded)' : 'centre point';
+  setStatus(`Placed tag ${id} — ${how}. Wrong id? Remove it with ✕ below.`, 'rms-good');
+  if (preview) await solve({dryRun: true, preview: true});
+}
+
+document.getElementById('mapCanvas').addEventListener('click', async function(e){
+  if (document.getElementById('zoneMode').checked) return;  // drawing zones, not picking tags
+  const rect = this.getBoundingClientRect();
+  const mx = e.clientX-rect.left, my = e.clientY-rect.top;
+  // Select against the spread-out display markers, not their physical anchors.
+  let best=null, bestD=(TAG_RADIUS+5)**2;
+  for (const [id,p] of Object.entries(tagDisplayPositions)){
+    const d=(p.x-mx)**2+(p.y-my)**2;
+    if (d<bestD){ bestD=d; best=parseInt(id); }
+  }
+  if (best===null) return;
+  if (!pendingPixel){ setStatus('Click a tag on the frame first.','rms-warn'); return; }
+  if (best in autoTags){ setStatus(`Tag ${best} already auto-detected.`,'rms-warn');
+    pendingPixel=null; redrawFrame(); drawMap(); return; }
+  // Try ROI refine first: snap to sub-pixel corners; fall back to the center click.
+  const px = pendingPixel; pendingPixel = null;
+  const camera = document.getElementById('camera').value;
+  setStatus(`Refining tag ${best}…`, 'rms-info');
+  let refined = null;
+  try {
+    // Refine against the frame on screen (currentFrameSource), not the live inputs.
+    const rr = await fetch('/api/calibration/refine-tag', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({camera, timestamp: currentFrameSource.timestamp,
+        u: px.u, v: px.v, id: best, aggregate: aggregateFrames(), event: autoEvent(),
+        match_key: currentFrameSource.match_key,
+        video_path: currentFrameSource.video_path})});
+    const jj = await rr.json();
+    refined = jj.corners;   // [[u,v]x4] or null
+  } catch(e) { /* fall through to manual */ }
+  if (refined){
+    autoTags[String(best)] = refined;            // treat as a 4-corner (auto-style) entry
+    manualTags = manualTags.filter(m=>m.id!==best);
+    setStatus(`Refined tag ${best} → 4 corners ✓`, 'rms-good');
+  } else {
+    manualTags = manualTags.filter(m=>m.id!==best);
+    manualTags.push({id:best, u:px.u, v:px.v});   // fall back to single center point
+    setStatus(`Tag ${best}: ROI refine failed, added center point.`, 'rms-warn');
+  }
+  document.getElementById('frameHint').textContent='Click a tag here, then its marker on the map →';
+  redrawFrame(); drawMap(); renderRows();
+});
+
+function renderRows(){
+  const tb = document.getElementById('rowsBody'); tb.replaceChildren();
+  const rows = [];
+  Object.keys(autoTags).map(Number).sort((a,b)=>a-b).forEach(id => rows.push({id,src:'auto'}));
+  manualTags.slice().sort((a,b)=>a.id-b.id).forEach(m => rows.push({id:m.id,src:'manual',u:m.u,v:m.v}));
+  if (!rows.length){ const tr=document.createElement('tr'); const td=document.createElement('td');
+    td.colSpan=6; td.textContent='No tags yet.'; td.style.cssText='color:#556;font-style:italic;padding:12px 10px;';
+    tr.appendChild(td); tb.appendChild(tr); return; }
+  rows.forEach(r => {
+    const t = tagMap[r.id] || {x:'?',y:'?'};
+    const tr = document.createElement('tr');
+    const tdId=document.createElement('td'); tdId.textContent=r.id; tr.appendChild(tdId);
+    const tdSrc=document.createElement('td'); tdSrc.textContent=r.src;
+    tdSrc.className = r.src==='auto'?'src-auto':'src-manual'; tr.appendChild(tdSrc);
+    const tdPx=document.createElement('td'); tdPx.style.fontFamily='monospace';
+    tdPx.textContent = r.src==='manual' ? `(${r.u}, ${r.v})` : '4 corners'; tr.appendChild(tdPx);
+    const tdXY=document.createElement('td'); tdXY.style.fontFamily='monospace';
+    tdXY.textContent = `(${(+t.x).toFixed(2)}, ${(+t.y).toFixed(2)})`; tr.appendChild(tdXY);
+    const tdHold=document.createElement('td');
+    const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=heldOut.has(r.id);
+    cb.onchange=()=>{ if (cb.checked) heldOut.add(r.id); else heldOut.delete(r.id); };
+    tdHold.appendChild(cb); tr.appendChild(tdHold);
+    const tdDel=document.createElement('td');
+    if (r.src==='manual'){ const b=document.createElement('button'); b.textContent='✕';
+      b.className='del-btn'; b.onclick=()=>{ manualTags=manualTags.filter(m=>m.id!==r.id);
+        redrawFrame(); drawMap(); renderRows(); }; tdDel.appendChild(b); }
+    tr.appendChild(tdDel); tb.appendChild(tr);
+  });
+}
+
+// Lens selector: "solve own lens", "joint with <sibling>" (value "joint:<cam>": one
+// lens fitted to both cameras' tags, a version saved for both) or "borrow from
+// <sibling>" (pose-only solve). The server picks the default (/api/calibration/
+// lens-options: joint > borrow > own; main always own) unless the operator chose,
+// or a restored epoch set its own choice (lensExplicit). lensPin = the exact
+// sibling version a restored epoch used (dry-run re-preview).
+let lensPin = null;
+let lensExplicit = false;
+let lensDefaultHint = '';
+let lensOptionsSeq = 0;
+const JOINT_PREFIX = 'joint:';
+function lensLabel(value){
+  if (!value) return 'solve own lens';
+  return value.startsWith(JOINT_PREFIX) ? `joint with ${value.slice(JOINT_PREFIX.length)}`
+                                        : `borrow from ${value}`;
+}
+function showLensHint(){
+  const sel = document.getElementById('lensFrom');
+  const el = document.getElementById('lensHint');
+  if (!sel.value) { el.textContent = lensExplicit ? '' : lensDefaultHint; return; }
+  const sib = sel.value.startsWith(JOINT_PREFIX) ? sel.value.slice(JOINT_PREFIX.length) : sel.value;
+  if (sel.value.startsWith(JOINT_PREFIX))
+    el.textContent = (lensExplicit ? 'corner cameras share a lens model' : lensDefaultHint)
+      + ` — saving also writes a new version for ${sib}`;
+  else
+    el.textContent = lensExplicit ? 'corner cameras share a lens model' : lensDefaultHint;
+}
+async function loadLensOptions(){
+  const seq = ++lensOptionsSeq;
+  const event = document.getElementById('event').value.trim();
+  const camera = document.getElementById('camera').value.trim();
+  let j = null;
+  try {
+    const r = await fetch(`/api/calibration/lens-options?event=${encodeURIComponent(event)}`
+      + `&camera=${encodeURIComponent(camera)}&match=${encodeURIComponent(selectedMatch())}`);
+    if (r.ok) j = await r.json();
+  } catch(e){ /* own lens only */ }
+  if (seq !== lensOptionsSeq) return;   // superseded
+  const opts = (j && j.options) || [{value:'', label:'solve own lens'}];
+  const sel = document.getElementById('lensFrom');
+  const keep = sel.value;
+  sel.replaceChildren();
+  opts.forEach(o => sel.add(new Option(o.label, o.value)));
+  lensDefaultHint = (j && j.hint) || '';
+  const has = v => [...sel.options].some(o => o.value === v);
+  if (lensExplicit){
+    if (keep && !has(keep)) sel.add(new Option(lensLabel(keep), keep));   // restored choice
+    sel.value = keep;
+  } else {
+    sel.value = (j && has(j.default)) ? j.default : '';
+  }
+  if (!sel.value || (lensPin && lensPin.value !== sel.value)) lensPin = null;
+  showLensHint();
+}
+function setLensFrom(value, versionId){
+  const sel = document.getElementById('lensFrom');
+  if (value && ![...sel.options].some(o => o.value === value)) sel.add(new Option(lensLabel(value), value));
+  sel.value = value || '';
+  lensExplicit = true;
+  lensPin = value && versionId ? {value, version_id: versionId} : null;
+  showLensHint();
+}
+// a saved epoch's lens choice, as a selector value
+function lensValueOfSource(src){
+  if (src.lens_kind === 'joint' && src.lens_partner) return JOINT_PREFIX + src.lens_partner;
+  return src.lens_from || '';
+}
+function lensPinOfSource(src){
+  if (src.lens_kind === 'joint') return src.lens_partner_version_id || src.lens_partner_input_version_id || null;
+  return src.lens_version_id || null;
+}
+function showFoldWarning(text){
+  const el = document.getElementById('foldWarning');
+  el.textContent = text ? '⚠ ' + text : '';
+  el.style.display = text ? '' : 'none';
+}
+
+async function solve(opts){
+  opts = opts || {};
+  const lensValue = document.getElementById('lensFrom').value || '';
+  const jointWith = lensValue.startsWith(JOINT_PREFIX) ? lensValue.slice(JOINT_PREFIX.length) : null;
+  const lensFrom = (!jointWith && lensValue) ? lensValue : null;
+  const nPoints = Object.keys(autoTags).length*4 + manualTags.length;
+  const nTags = new Set([...Object.keys(autoTags).map(Number), ...manualTags.map(m => +m.id)]).size;
+  if (lensFrom || jointWith){
+    const what = jointWith ? 'A joint lens' : 'A borrowed lens';
+    if (nTags < 2){ setStatus(`${what} needs ≥ 2 tags for the pose; have ${nTags}.`,'rms-err'); return; }
+  } else if (nPoints < 8){ setStatus(`Need ≥ 8 points; have ${nPoints}. Add more tags.`,'rms-err'); return; }
+  const event = document.getElementById('event').value.trim() || 'test';
+  const camera = document.getElementById('camera').value.trim() || 'main';
+  const pinned = (opts.dryRun && lensPin && lensPin.value === lensValue) ? lensPin.version_id : null;
+  const lensVersion = lensFrom ? pinned : null;
+  const jointVersion = jointWith ? pinned : null;
+  const startMatch = selectedMatch() || null;   // null = applies from event start
+  if (!opts.dryRun) setStatus('Solving…','rms-info');
+  try {
+    // Overlay + stored source must describe the frame on screen, hence
+    // currentFrameSource rather than the live timestamp/match inputs.
+    const r = await fetch('/api/calibration/solve-tags',{method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({event,camera,timestamp:currentFrameSource.timestamp,
+        image_size:[frameW,frameH],
+        auto_tags:autoTags, manual_tags:manualTags, holdout_ids:[...heldOut],
+        start_match: startMatch,
+        match_key: currentFrameSource.match_key,
+        video_path: currentFrameSource.video_path,
+        lens_from: lensFrom, lens_version_id: lensVersion,
+        joint_with: jointWith, joint_version_id: jointVersion,
+        allow_implausible: !!opts.allowImplausible,
+        dry_run: !!opts.dryRun})});
+    const j = await r.json();
+    if (j.error){ showFoldWarning(null); setStatus('Solve error: '+j.error,'rms-err'); return; }
+    // An implausible pose (upside down / mirrored / field behind the camera) is not
+    // blocked: the server previews it unsaved and the save asks for confirmation.
+    const implausibleText = j.implausible ? 'Physically implausible pose — '
+      + j.implausible.join('; ') : null;
+    showFoldWarning([implausibleText, j.warning].filter(Boolean).join(' · ') || null);
+    const rms = parseFloat(j.rms_error);
+    let cls='rms-good'; if (rms>=20) cls='rms-bad'; else if (rms>=8) cls='rms-warn';
+    let msg = `RMS = ${rms.toFixed(2)} px  (${j.n_tags} tags, ${j.n_points} pts)`;
+    const jt = j.joint;
+    if (jt){
+      msg += ` · joint lens with ${jt.partner} (f ${jt.f_px} px, k1 ${jt.k1}; both cameras `
+        + `${jt.rms_px} px RMS, ${jt.rms_inlier_px} px without ${jt.outliers.length} outlier`
+        + `${jt.outliers.length === 1 ? '' : 's'}`
+        + (jt.outliers.length ? ': ' + jt.outliers.map(o => `${o.camera} ${o.key} ${o.px} px`).join(', ') : '')
+        + `; ${jt.partner} ${jt.cameras[jt.partner].rms_px} px)`;
+    } else {
+      msg += j.lens_from ? ` · lens borrowed from ${j.lens_from.camera} (${j.lens_from.version_id}), pose only`
+                         : ` · own lens (model ${j.model})`;
+    }
+    if (j.fold_ratio != null) msg += ` · fold ratio ${j.fold_ratio.toFixed(2)}`;
+    if (j.holdout_error_m != null){
+      const he = parseFloat(j.holdout_error_m);
+      msg += ` · held-out ${he.toFixed(2)} m`;
+      if (he>0.5) cls='rms-bad'; else if (he>0.3 && cls==='rms-good') cls='rms-warn';
+    }
+    if (j.predicted_tags){ predictedTags = j.predicted_tags; redrawFrame(); }
+    if (!j.lens_from && !jt && j.tag_spread_m != null && j.tag_spread_m < 2.0)
+      msg += ` · tags span only ${j.tag_spread_m} m — add a far tag (orange label) for a reliable lens`;
+    if (opts.preview){
+      msg += ' · preview (not saved) — keep clicking orange labels, then Solve & preview to save';
+      if (jt) msg += ` (saving also writes a new ${jt.partner} version)`;
+    } else if (opts.dryRun){
+      msg += ' · preview of the saved epoch (not re-saved)';
+      if (jt) msg += ` — saving would also write a new ${jt.partner} version`;
+    } else if (j.saved === false){
+      msg += ' · NOT saved yet — implausible pose, check the overlay and confirm';
+      cls = 'rms-warn';
+    } else {
+      msg += startMatch ? ` · saved as new version from ${startMatch} →`
+                        : ' · saved as new version (event start)';
+      if (jt && jt.partner_version_id)
+        msg += ` · ${jt.partner} ALSO got a new version ${jt.partner_version_id} (from `
+          + `${jt.partner_start_match || 'event start'} →, same lens)`;
+      loadVersions();
+      // The new epoch may resolve recorded drift failures — refresh the ❌ marks.
+      loadDrift().then(populateMatchSelector);
+      // A manual save marks this camera's ready/failed auto record confirmed.
+      loadAutoStatus();
+    }
+    setStatus(msg, cls);
+    const pbox = document.getElementById('partnerOverlayBox');
+    if (jt && jt.partner_overlay){
+      document.getElementById('partnerOverlayTitle').textContent =
+        `${jt.partner} with the same joint lens (its saved frame)`
+        + (jt.partner_version_id ? ` — saved as its new version ${jt.partner_version_id}`
+                                 : ' — gets a new version when you save');
+      document.getElementById('partnerOverlayImg').src = 'data:image/jpeg;base64,' + jt.partner_overlay;
+      pbox.style.display = '';
+    } else pbox.style.display = 'none';
+    if (j.overlay){ const img=document.getElementById('overlayImg');
+      img.src='data:image/jpeg;base64,'+j.overlay; img.style.display='block';
+      document.getElementById('noOverlayMsg').style.display='none'; }
+    if (j.needs_confirm && !opts.dryRun){
+      await new Promise(res => setTimeout(res, 150));   // let the overlay paint first
+      const ok = confirm('This calibration solves to a physically implausible camera pose:\n\n  '
+        + j.implausible.join('\n  ')
+        + '\n\nThat is expected only for an unusual camera (e.g. an offseason broadcast '
+        + 'from the far side of the field). An upright camera normally solves upright, '
+        + 'so first check the overlay: if the field wireframe lines up with the video, '
+        + 'save it anyway.\n\nSave this calibration?');
+      if (ok) return solve({...opts, allowImplausible: true});
+      setStatus(msg.replace('check the overlay and confirm', 'you declined to save'), 'rms-warn');
+    }
+  } catch(e){ setStatus('Fetch error: '+e.message,'rms-err'); }
+}
+
+// ---- Static-element zone drawing (on the top-down map) ----
+(function(){
+  const mc = document.getElementById('mapCanvas');
+  mc.addEventListener('mousedown', e => {
+    if (!document.getElementById('zoneMode').checked) return;
+    const r = mc.getBoundingClientRect();
+    const x = e.clientX-r.left, y = e.clientY-r.top;
+    zoneDrag = {x0:x, y0:y, x1:x, y1:y};
+  });
+  mc.addEventListener('mousemove', e => {
+    if (!zoneDrag) return;
+    const r = mc.getBoundingClientRect();
+    zoneDrag.x1 = e.clientX-r.left; zoneDrag.y1 = e.clientY-r.top;
+    drawMap();
+  });
+  window.addEventListener('mouseup', () => {
+    if (!zoneDrag) return;
+    const [fx0,fy0] = mapToField(zoneDrag.x0, zoneDrag.y0);
+    const [fx1,fy1] = mapToField(zoneDrag.x1, zoneDrag.y1);
+    zoneDrag = null;
+    if (Math.abs(fx1-fx0) >= 0.2 && Math.abs(fy1-fy0) >= 0.2){
+      zones.push([Math.min(fx0,fx1), Math.min(fy0,fy1), Math.max(fx0,fx1), Math.max(fy0,fy1)]);
+    }
+    drawMap(); renderZoneList();
+  });
+})();
+
+function renderZoneList(){
+  const ul = document.getElementById('zoneList'); ul.replaceChildren();
+  zones.forEach((z,i) => {
+    const li = document.createElement('li');
+    li.textContent = `zone ${i+1}: (${z[0].toFixed(2)}, ${z[1].toFixed(2)}) → (${z[2].toFixed(2)}, ${z[3].toFixed(2)}) m  `;
+    const b = document.createElement('button'); b.textContent='✕'; b.className='del-btn';
+    b.onclick = () => { zones.splice(i,1); drawMap(); renderZoneList(); };
+    li.appendChild(b); ul.appendChild(li);
+  });
+}
+
+async function loadZones(){
+  const event = document.getElementById('event').value.trim();
+  if (!event) return;
+  try {
+    const r = await fetch('/api/calibration/zones?event=' + encodeURIComponent(event));
+    const j = await r.json();
+    zones = (j.zones || []).map(z => z.map(Number));
+    drawMap(); renderZoneList();
+  } catch(e){ /* no zones yet */ }
+}
+
+async function saveZones(){
+  const event = document.getElementById('event').value.trim();
+  if (!event){ document.getElementById('zoneStatus').textContent = 'Set an event first.'; return; }
+  try {
+    const r = await fetch('/api/calibration/zones', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({event, zones})});
+    const j = await r.json();
+    document.getElementById('zoneStatus').textContent =
+      j.error ? ('Save error: '+j.error) : `Saved ${zones.length} zone(s) for ${event} ✓`;
+  } catch(e){ document.getElementById('zoneStatus').textContent = 'Save error: '+e.message; }
+}
+
+function clearZones(){ zones = []; drawMap(); renderZoneList();
+  document.getElementById('zoneStatus').textContent = 'Cleared (not yet saved — click Save).'; }
+
+// ---- Camera view exclusion masks ----
+(function(){
+  const fc = document.getElementById('frameCanvas');
+  fc.addEventListener('mousedown', e => {
+    if (!document.getElementById('maskMode').checked) return;
+    if (!baseImg) return;
+    const r = fc.getBoundingClientRect();
+    const x = e.clientX-r.left, y = e.clientY-r.top;
+    frameDrag = {x0:x, y0:y, x1:x, y1:y};
+  });
+  fc.addEventListener('mousemove', e => {
+    if (!frameDrag) return;
+    const r = fc.getBoundingClientRect();
+    frameDrag.x1 = e.clientX-r.left; frameDrag.y1 = e.clientY-r.top;
+    redrawFrame();
+  });
+  window.addEventListener('mouseup', () => {
+    if (!frameDrag) return;
+    const x0 = Math.round(frameDrag.x0 / fScale);
+    const y0 = Math.round(frameDrag.y0 / fScale);
+    const x1 = Math.round(frameDrag.x1 / fScale);
+    const y1 = Math.round(frameDrag.y1 / fScale);
+    frameDrag = null;
+    
+    const w = Math.abs(x1 - x0);
+    const h = Math.abs(y1 - y0);
+    if (w >= 5 && h >= 5) {
+      frameMasks.push([Math.min(x0, x1), Math.min(y0, y1), w, h]);
+    }
+    redrawFrame(); renderMaskList();
+  });
+})();
+
+// ---- Magnifier loupe: zoom the full-res frame under the cursor for precise tag picking ----
+(function(){
+  const fc = document.getElementById('frameCanvas');
+  const loupe = document.getElementById('loupe');
+  const lctx = loupe.getContext('2d');
+  const SIZE = loupe.width;   // loupe is square; internal px == CSS px
+  const OFFSET = 18;          // gap between cursor and loupe
+
+  const zoomEl = document.getElementById('loupeZoom');
+  const toggleEl = document.getElementById('magnifierToggle');
+  zoomEl.addEventListener('input', () => {
+    document.getElementById('loupeZoomLabel').textContent = zoomEl.value + '×';
+  });
+
+  function hide(){ loupe.style.display = 'none'; }
+
+  function draw(e){
+    if (!baseImg || !toggleEl.checked){ hide(); return; }
+    const r = fc.getBoundingClientRect();
+    const cx = e.clientX - r.left, cy = e.clientY - r.top;   // cursor in canvas-display px
+    if (cx < 0 || cy < 0 || cx > r.width || cy > r.height){ hide(); return; }
+
+    // Source window in FULL-resolution image px, centered on the cursor. Sampling
+    // baseImg (not the downscaled canvas) means the loupe shows real detail, not an
+    // upscaled blur. ZOOM is magnification relative to what's already on screen.
+    const ZOOM = parseFloat(zoomEl.value) || 4;
+    const imgX = cx / fScale, imgY = cy / fScale;
+    const srcSize = SIZE / (ZOOM * fScale);                  // image px shown across the loupe
+    const sx = imgX - srcSize/2, sy = imgY - srcSize/2;
+
+    lctx.clearRect(0, 0, SIZE, SIZE);
+    lctx.fillStyle = '#0a0a14'; lctx.fillRect(0, 0, SIZE, SIZE);
+    lctx.imageSmoothingEnabled = true;
+    // Clamp the source rect to image bounds so edge picks don't throw or smear,
+    // mapping the clamped region to the matching sub-rect of the loupe.
+    const k = SIZE / srcSize;                                // loupe px per image px
+    const sxC = Math.max(0, sx), syC = Math.max(0, sy);
+    const sxE = Math.min(frameW, sx + srcSize), syE = Math.min(frameH, sy + srcSize);
+    if (sxE > sxC && syE > syC){
+      lctx.drawImage(baseImg, sxC, syC, sxE - sxC, syE - syC,
+                     (sxC - sx) * k, (syC - sy) * k, (sxE - sxC) * k, (syE - syC) * k);
+    }
+
+    // Crosshair on the exact target pixel (loupe center), with a gap so the pixel shows.
+    const c = SIZE / 2;
+    lctx.strokeStyle = 'rgba(255,208,96,0.95)'; lctx.lineWidth = 1;
+    lctx.beginPath();
+    lctx.moveTo(c, 0); lctx.lineTo(c, c - 6); lctx.moveTo(c, c + 6); lctx.lineTo(c, SIZE);
+    lctx.moveTo(0, c); lctx.lineTo(c - 6, c); lctx.moveTo(c + 6, c); lctx.lineTo(SIZE, c);
+    lctx.stroke();
+    lctx.beginPath(); lctx.arc(c, c, 2, 0, 2 * Math.PI);
+    lctx.strokeStyle = '#fff'; lctx.stroke();
+
+    // Position near the cursor, flipping sides so it stays inside the frame.
+    let lx = cx + OFFSET, ly = cy + OFFSET;
+    if (lx + SIZE > r.width)  lx = cx - OFFSET - SIZE;
+    if (ly + SIZE > r.height) ly = cy - OFFSET - SIZE;
+    lx = Math.max(0, Math.min(lx, r.width - SIZE));
+    ly = Math.max(0, Math.min(ly, r.height - SIZE));
+    loupe.style.left = lx + 'px'; loupe.style.top = ly + 'px';
+    loupe.style.display = 'block';
+  }
+
+  fc.addEventListener('mousemove', draw);
+  fc.addEventListener('mouseleave', hide);
+  toggleEl.addEventListener('change', () => { if (!toggleEl.checked) hide(); });
+})();
+
+function renderMaskList(){
+  const ul = document.getElementById('maskList'); ul.replaceChildren();
+  frameMasks.forEach((m,i) => {
+    const li = document.createElement('li');
+    li.textContent = `mask ${i+1}: (${m[0]}, ${m[1]}) size ${m[2]}x${m[3]} px  `;
+    const b = document.createElement('button'); b.textContent='✕'; b.className='del-btn';
+    b.onclick = () => { frameMasks.splice(i,1); redrawFrame(); renderMaskList(); };
+    li.appendChild(b); ul.appendChild(li);
+  });
+}
+
+async function loadMasks(){
+  const event = document.getElementById('event').value.trim();
+  const camera = document.getElementById('camera').value.trim();
+  if (!event || !camera) return;
+  try {
+    const r = await fetch(`/api/calibration?event=${encodeURIComponent(event)}&camera=${encodeURIComponent(camera)}`);
+    const j = await r.json();
+    frameMasks = (j.masks || []).map(m => m.map(Number));
+    renderMaskList();
+  } catch(e){
+    frameMasks = [];
+    renderMaskList();
+  }
+}
+
+async function saveMasks(){
+  const event = document.getElementById('event').value.trim();
+  const camera = document.getElementById('camera').value.trim();
+  if (!event){ document.getElementById('maskStatus').textContent = 'Set an event first.'; return; }
+  try {
+    const r = await fetch('/api/calibration/masks', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({event, camera, masks: frameMasks})});
+    const j = await r.json();
+    document.getElementById('maskStatus').textContent =
+      j.error ? ('Save error: '+j.error) : `Saved ${frameMasks.length} mask(s) for ${camera} ✓`;
+  } catch(e){ document.getElementById('maskStatus').textContent = 'Save error: '+e.message; }
+}
+
+function clearMasks(){ frameMasks = []; redrawFrame(); renderMaskList();
+  document.getElementById('maskStatus').textContent = 'Cleared (not yet saved — click Save).'; }
+
+async function loadTopCrop(){
+  const event = document.getElementById('event').value.trim();
+  const camera = document.getElementById('camera').value.trim();
+  if (!event || !camera) return;
+  try {
+    const r = await fetch(`/api/calibration?event=${encodeURIComponent(event)}&camera=${encodeURIComponent(camera)}`);
+    const j = await r.json();
+    const v = Number(j.robot_track_top_crop || 0);
+    document.getElementById('topCropRange').value = v;
+    document.getElementById('topCropVal').textContent = (v*100).toFixed(0)+'%';
+    redrawFrame();
+  } catch(e){ /* leave at current value */ }
+}
+
+async function saveTopCrop(){
+  const event = document.getElementById('event').value.trim();
+  const camera = document.getElementById('camera').value.trim();
+  if (!event){ document.getElementById('topCropStatus').textContent = 'Set an event first.'; return; }
+  const frac = parseFloat(document.getElementById('topCropRange').value) || 0;
+  try {
+    const r = await fetch('/api/calibration/robot-track-top-crop', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({event, camera, robot_track_top_crop: frac})});
+    const j = await r.json();
+    document.getElementById('topCropStatus').textContent =
+      j.error ? ('Save error: '+j.error) : `Saved top crop ${(j.robot_track_top_crop*100).toFixed(0)}% for ${camera} ✓`;
+  } catch(e){ document.getElementById('topCropStatus').textContent = 'Save error: '+e.message; }
+}
+
+async function loadVersions(){
+  const event = document.getElementById('event').value.trim();
+  const camera = document.getElementById('camera').value.trim();
+  const ul = document.getElementById('versionList'); ul.replaceChildren();
+  if (!event || !camera) return;
+  loadLensOptions();
+  try {
+    const r = await fetch(`/api/calibration/versions?event=${encodeURIComponent(event)}&camera=${encodeURIComponent(camera)}`);
+    const j = await r.json();
+    const versions = j.versions || [];
+    if (!versions.length){
+      const li = document.createElement('li');
+      li.textContent = 'No calibration versions yet for this camera.';
+      li.style.color = '#556'; ul.appendChild(li); return;
+    }
+    versions.forEach(v => {
+      const li = document.createElement('li');
+      const from = v.start_match ? `from ${v.start_match} →` : 'event start →';
+      const rms = v.rms_error != null ? ` · RMS ${Number(v.rms_error).toFixed(2)} px` : '';
+      const label = v.label ? ` · “${v.label}”` : '';
+      li.textContent = `${from}  ${v.version_id}${rms}${label}  (${v.created_at || 'n/a'})`;
+      ul.appendChild(li);
+    });
+  } catch(e){ /* leave the list empty */ }
+}
+
+// ---- Auto-fix approval ----------------------------------------------------
+// A staged pose re-solve (server-side, on drift) is shown for the selected match.
+// Approve promotes it to a new epoch; reject drops it and leaves the manual flow.
+function autofixCtx(){
+  return {event: document.getElementById('event').value.trim(),
+          camera: document.getElementById('camera').value.trim(),
+          match: selectedMatch()};
+}
+
+function _fmtAutofixSummary(s){
+  if (!s) return 'Pose re-solved from AprilTags against the fixed lens.';
+  const bits = [];
+  if (s.best_err_m != null) bits.push(`tag alignment ${s.best_err_m} m`);
+  if (s.n_tags != null) bits.push(`${s.n_tags} tags`);
+  if (s.center_shift_m != null) bits.push(`camera moved ${s.center_shift_m} m`);
+  if (s.rotation_delta_deg != null) bits.push(`rotated ${s.rotation_delta_deg}°`);
+  if (s.rms_error_px != null) bits.push(`RMS ${s.rms_error_px} px`);
+  return bits.join('  ·  ') || (s.reason || '');
+}
+
+async function refreshAutofix(){
+  const {event, camera, match} = autofixCtx();
+  const panel = document.getElementById('autofixPanel');
+  const img = document.getElementById('autofixImg');
+  img.style.display = 'none'; img.src = '';
+  document.getElementById('autofixStatus').textContent = '';
+  if (!event || !camera || !match){ panel.style.display = 'none'; return; }
+  try {
+    const r = await fetch(`/api/calibration/autofix?event=${encodeURIComponent(event)}`
+      + `&camera=${encodeURIComponent(camera)}&match=${encodeURIComponent(match)}`);
+    const af = (await r.json()).autofix;
+    if (!af){ panel.style.display = 'none'; return; }
+    document.getElementById('autofixSummary').textContent =
+      _fmtAutofixSummary(af.summary) + (af.base_epoch ? `   (was epoch ${af.base_epoch})` : '');
+    panel.style.display = 'block';
+  } catch(e){ panel.style.display = 'none'; }
+}
+
+async function previewAutofix(){
+  const {event, camera, match} = autofixCtx();
+  const st = document.getElementById('autofixStatus');
+  st.textContent = 'Rendering preview…';
+  try {
+    const r = await fetch('/api/calibration/autofix/preview', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({event, camera, match_key: match,
+                            video_path: selectedVideo() || null,
+                            timestamp: parseFloat(document.getElementById('timestamp').value) || 75})});
+    const j = await r.json();
+    if (!r.ok || j.error){ st.textContent = 'Preview failed: ' + (j.error || r.status); return; }
+    const img = document.getElementById('autofixImg');
+    img.src = 'data:image/jpeg;base64,' + j.overlay; img.style.display = 'block';
+    st.textContent = 'Green = detected tags · cyan = model reprojected under the fix.';
+  } catch(e){ st.textContent = 'Preview error: ' + e.message; }
+}
+
+async function approveAutofix(){
+  const {event, camera, match} = autofixCtx();
+  const st = document.getElementById('autofixStatus');
+  st.textContent = 'Saving new calibration version…';
+  try {
+    const r = await fetch('/api/calibration/autofix/approve', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({event, camera, match_key: match})});
+    const j = await r.json();
+    if (!r.ok || j.error){ st.textContent = 'Approve failed: ' + (j.error || r.status); return; }
+    setStatus(`Auto-fix approved — saved version ${j.version_id} applying from ${j.start_match} →`, 'rms-info');
+    document.getElementById('autofixPanel').style.display = 'none';
+    await loadDrift(); populateMatchSelector();
+    await refreshForSelection();   // reloads the now-fixed epoch + overlay
+  } catch(e){ st.textContent = 'Approve error: ' + e.message; }
+}
+
+async function rejectAutofix(){
+  const {event, camera, match} = autofixCtx();
+  const st = document.getElementById('autofixStatus');
+  try {
+    const r = await fetch('/api/calibration/autofix/reject', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({event, camera, match_key: match})});
+    const j = await r.json();
+    if (!r.ok || j.error){ st.textContent = 'Reject failed: ' + (j.error || r.status); return; }
+    document.getElementById('autofixPanel').style.display = 'none';
+    await loadDrift(); populateMatchSelector();
+    openManual();
+    await refreshForSelection();
+    setStatus('Auto-fix rejected — grab a frame and calibrate this match manually below.', 'rms-warn');
+  } catch(e){ st.textContent = 'Reject error: ' + e.message; }
+}
+
+// ---- Automatic calibration review -------------------------------------------
+// The server auto-calibrates every camera when an event loads and keeps one
+// record per (event, camera). Cards show the result; the operator Confirms a
+// `ready` candidate (saved as a new version), Re-runs, or corrects it manually
+// starting from the run's aggregated tag corners. A missing route (404) or no
+// records reads as "not run yet".
+const AUTO_STATUS_TEXT = {running: 'running…', ready: 'ready for review',
+  verified: 'verified', confirmed: 'confirmed', failed: 'failed'};
+
+function autoEvent(){ return document.getElementById('event').value.trim(); }
+function autoAnyRunning(){
+  return autoRunning || Object.values(autoRecords).some(r => r && r.status === 'running');
+}
+// Cameras to show: the page's camera list plus any extra camera with a record.
+function autoCameraList(){
+  const cams = [...document.getElementById('camera').options].map(o => o.value);
+  Object.keys(autoRecords).forEach(c => { if (!cams.includes(c)) cams.push(c); });
+  return cams;
+}
+
+async function loadAutoStatus(){
+  clearTimeout(autoPollTimer); autoPollTimer = null;
+  const event = autoEvent();
+  if (!event){ autoRecords = {}; autoRunning = false; renderAutoPanel(); return; }
+  try {
+    const r = await fetch('/api/calibration/auto/status?event=' + encodeURIComponent(event));
+    if (event !== autoEvent()) return;     // the event changed while we waited
+    if (r.ok){
+      const j = await r.json();
+      if (event !== autoEvent()) return;
+      autoRecords = (j && j.cameras) || {};
+      autoRunning = !!(j && j.running);
+    } else {            // 404 (route missing / unknown event) → no auto record
+      autoRecords = {}; autoRunning = false;
+    }
+  } catch(e){ /* network blip: keep the last records, and keep polling if running */ }
+  if (event !== autoEvent()) return;
+  renderAutoPanel();
+  loadLayout();
+  loadPerMatch();
+  if (autoAnyRunning()) autoPollTimer = setTimeout(loadAutoStatus, 3000);
+}
+
+// ---- Per-match corner calibrations (job-time corner step log) ----
+let pmData = null, pmBig = null, pmMsg = null;
+const PM_LEVEL = {qm: 0, ef: 1, qf: 2, sf: 3, f: 4};
+function pmSortKey(mk){
+  const m = /_(qm|ef|qf|sf|f)(\d+)(?:m(\d+))?$/.exec(mk || '');
+  if (!m) return [99, 0, 0];
+  return m[3] == null ? [PM_LEVEL[m[1]], 0, +m[2]] : [PM_LEVEL[m[1]], +m[2], +m[3]];
+}
+function pmCompare(a, b){
+  const ka = pmSortKey(a), kb = pmSortKey(b);
+  for (let i = 0; i < 3; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
+  return 0;
+}
+async function loadPerMatch(){
+  const event = autoEvent();
+  if (!event){ pmData = null; renderPerMatch(); return; }
+  try {
+    const r = await fetch('/api/calibration/per-match?event=' + encodeURIComponent(event));
+    const j = r.ok ? await r.json() : null;
+    if (event !== autoEvent()) return;
+    pmData = j;
+  } catch(e){ /* keep the last one */ }
+  if (event !== autoEvent()) return;
+  renderPerMatch();
+}
+function pmMetricText(e){
+  const m = e.metrics || {};
+  const bits = [];
+  if (e.status === 'kept' || e.job_outcome === 'kept'){
+    if (m.check_best_m != null) bits.push(`check ${_num(m.check_best_m, 2)} m`);
+  } else {
+    if (m.val_best_m != null) bits.push(`val ${_num(m.val_best_m, 2)} m`);
+    else if (m.check_best_m != null) bits.push(`check ${_num(m.check_best_m, 2)} m`);
+  }
+  const nloc = (m.located_tags || []).length;
+  if (m.n_tags != null) bits.push(`${m.n_tags}${nloc ? '+' + nloc : ''} tags`);
+  else if (m.check_tags) bits.push(`${m.check_tags} tags`);
+  // 2025-style endgame re-tile: the check only saw the teleop framing
+  const eg = e.endgame_cutoff;
+  if (eg && eg.cutoff_s != null) bits.push(`to ${_num(eg.cutoff_s, 0)} s (${eg.method})`);
+  return bits.join(' · ');
+}
+function pmTile(cam, mk, e){
+  const t = _el('div', 'pm-tile');
+  const key = cam + '|' + mk;
+  if (pmBig === key) t.classList.add('big');
+  const row = _el('div', 'pm-row');
+  row.appendChild(_el('span', 'pm-match', mk.replace(/^[^_]*_/, '')));
+  row.appendChild(_el('span', 'auto-badge st-' + e.status, e.status.replace('_', ' ')));
+  t.appendChild(row);
+  if (e.preview){
+    const img = _el('img');
+    img.loading = 'lazy';
+    img.alt = mk;
+    img.src = '/api/calibration/per-match/preview?event=' + encodeURIComponent(pmData.event)
+      + '&camera=' + encodeURIComponent(cam) + '&match=' + encodeURIComponent(mk)
+      + '&t=' + encodeURIComponent(e.created_at || '');
+    img.onclick = () => { pmBig = (pmBig === key) ? null : key; renderPerMatch(); };
+    t.appendChild(img);
+  }
+  t.appendChild(_el('div', 'pm-metric', pmMetricText(e)));
+  if (pmBig === key && e.reason) t.appendChild(_el('div', 'auto-reason', e.reason));
+  const act = _el('div', 'pm-row');
+  if (e.status === 'rejected'){
+    const b = _el('button', null, 'Restore');
+    b.onclick = () => pmAction('restore', cam, mk);
+    act.appendChild(b);
+  } else {
+    const b = _el('button', null, 'Reject');
+    b.title = 'Stop this match\'s result from being used (an adopted version is ignored)';
+    b.onclick = () => pmAction('reject', cam, mk);
+    act.appendChild(b);
+  }
+  if (pmMsg && pmMsg.key === key) act.appendChild(_el('span', 'auto-msg' + (pmMsg.err ? ' err' : ''), pmMsg.text));
+  t.appendChild(act);
+  return t;
+}
+function renderPerMatch(){
+  const sec = document.getElementById('permatchSection');
+  const body = document.getElementById('permatchBody');
+  const cams = (pmData && pmData.cameras) || {};
+  if (!Object.keys(cams).length){ sec.style.display = 'none'; return; }
+  sec.style.display = '';
+  body.replaceChildren();
+  let nAd = 0, nDr = 0, nKe = 0;
+  for (const [cam, log] of Object.entries(cams)){
+    const box = _el('div', 'pm-cam');
+    const keys = Object.keys(log).sort(pmCompare);
+    const flagged = keys.filter(k => log[k].status !== 'kept');
+    const kept = keys.filter(k => log[k].status === 'kept');
+    const c = s => keys.filter(k => log[k].status === s).length;
+    nAd += c('adopted'); nDr += c('dropped'); nKe += kept.length;
+    box.appendChild(_el('div', 'pm-cam-head',
+      `${cam} — ${c('adopted')} adopted · ${c('dropped')} dropped · ${c('rejected')} rejected · ${kept.length} kept`
+      + (c('failed') ? ` · ${c('failed')} failed` : '')));
+    if (flagged.length){
+      const g = _el('div', 'pm-grid');
+      flagged.forEach(k => g.appendChild(pmTile(cam, k, log[k])));
+      box.appendChild(g);
+    }
+    if (kept.length){
+      const d = _el('details', 'pm-kept');
+      if (kept.some(k => pmBig === cam + '|' + k)) d.open = true;
+      d.appendChild(_el('summary', null, `${kept.length} kept (epoch held)`));
+      const g = _el('div', 'pm-grid');
+      kept.forEach(k => g.appendChild(pmTile(cam, k, log[k])));
+      d.appendChild(g);
+      box.appendChild(d);
+    }
+    body.appendChild(box);
+  }
+  document.getElementById('pmSummary').textContent = `— ${nAd} adopted, ${nDr} dropped, ${nKe} kept`;
+}
+async function pmAction(kind, cam, mk){
+  const event = pmData && pmData.event;
+  if (!event || event !== autoEvent()) return;
+  const key = cam + '|' + mk;
+  try {
+    const r = await fetch('/api/calibration/per-match/' + kind, {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({event, camera: cam, match: mk})});
+    const j = await r.json();
+    if (event !== autoEvent()) return;
+    if (!r.ok) pmMsg = {key, text: j.error || (kind + ' failed'), err: true};
+    else { pmMsg = {key, text: kind === 'reject' ? 'Rejected.' : 'Restored.'};
+           if (pmData.cameras[cam]) pmData.cameras[cam][mk] = j.entry; }
+  } catch(e){ pmMsg = {key, text: kind + ' failed: ' + e, err: true}; }
+  renderPerMatch();
+}
+
+// ---- Broadcast layout card (where each camera sits in the composite frame) ----
+let layoutData = null, layoutEditing = false, layoutExpanded = false, layoutMsg = null;
+let layoutDrawing = false, layoutDraw = null;
+async function loadLayout(){
+  const event = autoEvent();
+  if (!event){ layoutData = null; renderLayoutCard(); return; }
+  try {
+    const r = await fetch('/api/calibration/layout?event=' + encodeURIComponent(event));
+    const j = r.ok ? await r.json() : null;
+    if (event !== autoEvent()) return;     // stale response for a previous event
+    layoutData = j;
+  } catch(e){ /* keep the last one */ }
+  if (event !== autoEvent()) return;
+  if (!layoutEditing && !layoutDrawing) renderLayoutCard();
+}
+function layoutBadge(rec){
+  const st = rec ? rec.status : null;
+  if (st === 'auto') return ['auto-detected', 'st-ready'];
+  if (st === 'confirmed') return ['confirmed', 'st-confirmed'];
+  if (st === 'kept_default') return ['default kept', 'st-none'];
+  if (st === 'rejected') return ['detection rejected', 'st-failed'];
+  return ['default', 'st-none'];
+}
+function renderLayoutCard(){
+  const card = document.getElementById('layoutCard');
+  if (!layoutData){ card.style.display = 'none'; return; }
+  card.style.display = '';
+  card.replaceChildren();
+  card.classList.toggle('expanded', layoutExpanded);
+  const rec = layoutData.record;
+  const head = _el('div', 'auto-card-head');
+  head.appendChild(_el('span', 'auto-cam', 'Broadcast layout'));
+  const [txt, cls] = layoutBadge(rec);
+  head.appendChild(_el('span', 'auto-badge ' + cls, txt));
+  card.appendChild(head);
+  if (rec && rec.reason) card.appendChild(_el('div', 'auto-reason', rec.reason));
+  const cams = (layoutData.effective && layoutData.effective.cameras) || {};
+  card.appendChild(_el('div', 'layout-crops', Object.entries(cams).map(([n, c]) =>
+    `${n} [${c.crop.join(', ')}]` + (c.masks && c.masks.length ? ` +${c.masks.length} mask(s)` : '')
+  ).join(' · ')));
+  if (layoutDrawing && layoutDraw && layoutDraw.event === layoutData.event) renderLayoutDraw(card);
+  else if (layoutData.has_preview){
+    const img = _el('img', 'auto-preview');
+    img.src = '/api/calibration/layout/preview?event=' + encodeURIComponent(layoutData.event)
+              + '&t=' + encodeURIComponent((rec && rec.saved_at) || '');
+    img.alt = 'composite layout';
+    img.style.maxHeight = layoutExpanded ? 'none' : '170px';
+    img.onclick = () => { layoutExpanded = !layoutExpanded; renderLayoutCard(); };
+    card.appendChild(img);
+  }
+  if (layoutEditing){
+    const grid = _el('div', 'layout-edit');
+    ['camera', 'x', 'y', 'w', 'h'].forEach(h => grid.appendChild(_el('span', 'hint', h)));
+    for (const [n, c] of Object.entries(cams)){
+      grid.appendChild(_el('span', 'auto-cam', n));
+      c.crop.forEach((v, i) => {
+        const inp = document.createElement('input');
+        inp.type = 'number'; inp.value = v; inp.dataset.cam = n; inp.dataset.idx = i;
+        grid.appendChild(inp);
+      });
+    }
+    card.appendChild(grid);
+  }
+  const act = _el('div', 'auto-actions');
+  if (layoutDrawing){
+    const save = _el('button', null, 'Save');
+    save.onclick = () => saveLayout(false);
+    act.appendChild(save);
+    const cancel = _el('button', null, 'Cancel');
+    cancel.onclick = cancelLayoutDraw;
+    act.appendChild(cancel);
+  } else {
+    const draw = _el('button', null, 'Draw');
+    draw.title = 'Draw the camera boxes on a real frame of the broadcast';
+    draw.onclick = startLayoutDraw;
+    act.appendChild(draw);
+    const edit = _el('button', null, layoutEditing ? 'Cancel' : 'Edit');
+    edit.onclick = () => { layoutEditing = !layoutEditing; layoutMsg = null; renderLayoutCard(); };
+    act.appendChild(edit);
+    if (layoutEditing){
+      const save = _el('button', null, 'Save');
+      save.onclick = () => saveLayout(false);
+      act.appendChild(save);
+    }
+    const redet = _el('button', null, 'Re-detect');
+    redet.disabled = autoAnyRunning();
+    redet.onclick = redetectLayout;
+    act.appendChild(redet);
+  }
+  if (layoutMsg) act.appendChild(_el('span', 'auto-msg' + (layoutMsg.err ? ' err' : ''), layoutMsg.text));
+  card.appendChild(act);
+}
+async function saveLayout(force){
+  const event = layoutData && layoutData.event;
+  if (!event || event !== autoEvent()){     // never post one event's cameras to another
+    layoutMsg = {text: 'The event changed — reload the layout before saving.', err: true};
+    layoutEditing = false; layoutDrawing = false; layoutDraw = null;
+    renderLayoutCard(); loadLayout(); return;
+  }
+  let cams;
+  if (layoutDrawing){
+    if (!layoutDraw || layoutDraw.event !== event) return cancelLayoutDraw();
+    cams = {};
+    for (const [n, c] of Object.entries(layoutDraw.cams)) if (c.crop)
+      cams[n] = {crop: c.crop.map(v => Math.round(v)), masks: (c.masks || []).map(m => m.map(v => Math.round(v)))};
+  } else {
+    cams = JSON.parse(JSON.stringify((layoutData.effective || {}).cameras || {}));
+    document.querySelectorAll('#layoutCard .layout-edit input').forEach(inp => {
+      cams[inp.dataset.cam].crop[Number(inp.dataset.idx)] = parseInt(inp.value, 10);
+    });
+  }
+  layoutMsg = {text: 'Saving…'}; renderLayoutCard();
+  try {
+    const r = await fetch('/api/calibration/layout', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({event, cameras: cams, force: !!force})});
+    const j = await r.json();
+    if (event !== autoEvent()) return;
+    if (r.status === 409 && !force){
+      if (confirm(j.error + '\n\nSave anyway? Existing calibrations for those cameras will no longer line up.'))
+        return saveLayout(true);
+      layoutMsg = {text: 'Not saved.', err: true};
+    } else if (!r.ok){
+      layoutMsg = {text: j.error || 'Save failed', err: true};
+    } else {
+      layoutData = j; layoutEditing = false; layoutDrawing = false; layoutDraw = null;
+      layoutMsg = {text: 'Layout saved (confirmed).'};
+    }
+  } catch(e){ layoutMsg = {text: 'Save failed: ' + e, err: true}; }
+  renderLayoutCard();
+}
+async function redetectLayout(){
+  const event = autoEvent();
+  layoutMsg = {text: 'Detecting layout… (~10 s)'}; renderLayoutCard();
+  try {
+    const r = await fetch('/api/calibration/layout/redetect', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify({event})});
+    const j = await r.json();
+    if (event !== autoEvent()) return;
+    if (!r.ok) layoutMsg = {text: j.error || 'Re-detect failed', err: true};
+    else { layoutData = j; layoutEditing = false; layoutDrawing = false; layoutDraw = null;
+           layoutMsg = {text: 'Layout re-detected.'}; }
+  } catch(e){ layoutMsg = {text: 'Re-detect failed: ' + e, err: true}; }
+  renderLayoutCard();
+}
+
+
+// ---- Draw mode: drag the camera boxes (and mask boxes) on a real composite frame ----
+const LD_COLORS = {main:'#4da3ff', corner_left:'#ffb347', corner_right:'#6be28b'};
+const LD_TOL_PX = 8, LD_SNAP = 6, LD_MIN = 4;
+function ldColor(n){ return LD_COLORS[n] || '#d28bff'; }
+function ldFrameSize(){
+  const d = layoutDraw;
+  if (d && d.img) return [d.img.width, d.img.height];
+  const fs = (layoutData && layoutData.frame_size) || [1920, 1080];
+  return [fs[0], fs[1]];
+}
+function startLayoutDraw(){
+  const event = autoEvent();
+  if (!layoutData || !event || event !== layoutData.event) return;
+  layoutDrawing = true; layoutEditing = false; layoutMsg = null;
+  layoutDraw = {event, cams: JSON.parse(JSON.stringify((layoutData.effective || {}).cameras || {})),
+                sel: {cam: 'main', mask: null}, tool: 'cam', img: null, dur: 0, t: null,
+                saved: false, seq: 0, drag: null, ui: {}, status: 'Loading frame…'};
+  renderLayoutCard();
+  ldLoadFrame(null);
+}
+function cancelLayoutDraw(){
+  layoutDrawing = false; layoutDraw = null; layoutMsg = null; renderLayoutCard();
+}
+async function ldLoadFrame(t){
+  const d = layoutDraw; if (!d) return;
+  const seq = ++d.seq;
+  d.status = 'Loading frame…'; ldUpdateUI();
+  const url = '/api/calibration/layout/frame?event=' + encodeURIComponent(d.event)
+          + (d.saved ? '&saved=true' : '') + (t != null ? '&t=' + encodeURIComponent(t) : '')
+          + '&_=' + Date.now();
+  try {
+    const r = await fetch(url);
+    if (!layoutDraw || layoutDraw !== d || seq !== d.seq || d.event !== autoEvent()) return;
+    if (!r.ok){
+      d.status = r.status === 404 ? 'No footage or saved frame for this event.' : 'Frame load failed.';
+      ldUpdateUI(); return;
+    }
+    const dur = parseFloat(r.headers.get('X-Video-Duration')) || 0;
+    const tt = parseFloat(r.headers.get('X-Video-Time')) || 0;
+    const src = r.headers.get('X-Frame-Source');
+    const blob = await r.blob();
+    const img = new Image();
+    const u = URL.createObjectURL(blob);
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = u; });
+    URL.revokeObjectURL(u);
+    if (!layoutDraw || layoutDraw !== d || seq !== d.seq) return;
+    d.img = img; d.dur = dur; d.t = tt;
+    d.status = src === 'saved' ? 'Showing the saved median frame (no footage scrubbing).' : '';
+    ldSizeCanvas(); ldUpdateUI();
+  } catch(e){
+    if (layoutDraw === d && seq === d.seq){ d.status = 'Frame load failed: ' + e; ldUpdateUI(); }
+  }
+}
+function ldSizeCanvas(){
+  const d = layoutDraw, cv = d && d.ui.canvas; if (!cv) return;
+  const [fw, fh] = ldFrameSize();
+  const cssW = Math.max(300, cv.parentElement.clientWidth || 900);
+  const cssH = Math.round(cssW * fh / fw);
+  const dpr = window.devicePixelRatio || 1;
+  cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px';
+  cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+  d.scale = cssW / fw; d.dpr = dpr;
+}
+// --- geometry helpers (all frame px; cam crop = [x,y,w,h]; masks stored crop-relative)
+function ldRect(d, it){
+  const cam = d.cams[it.cam], c = cam && cam.crop;
+  if (!c) return null;
+  if (it.kind === 'cam') return c.slice();
+  const m = cam.masks[it.idx]; if (!m) return null;
+  return [c[0] + m[0], c[1] + m[1], m[2], m[3]];
+}
+function ldSetRect(d, it, r){
+  r = r.map(v => Math.round(v));
+  if (it.kind === 'cam') d.cams[it.cam].crop = r;
+  else { const c = d.cams[it.cam].crop; d.cams[it.cam].masks[it.idx] = [r[0] - c[0], r[1] - c[1], r[2], r[3]]; }
+}
+function ldBounds(d, it){
+  if (it.kind === 'cam'){ const [fw, fh] = ldFrameSize(); return [0, 0, fw, fh]; }
+  return d.cams[it.cam].crop.slice();
+}
+function ldSnapLines(d, it){
+  const b = ldBounds(d, it), xs = [b[0], b[0] + b[2]], ys = [b[1], b[1] + b[3]];
+  if (it.kind === 'cam'){
+    for (const [n, c] of Object.entries(d.cams)) if (n !== it.cam && c.crop){
+      xs.push(c.crop[0], c.crop[0] + c.crop[2]); ys.push(c.crop[1], c.crop[1] + c.crop[3]);
+    }
+  } else {
+    const c = d.cams[it.cam].crop;
+    d.cams[it.cam].masks.forEach((m, i) => { if (i !== it.idx){
+      xs.push(c[0] + m[0], c[0] + m[0] + m[2]); ys.push(c[1] + m[1], c[1] + m[1] + m[3]);
+    }});
+  }
+  return {xs, ys, b};
+}
+function ldSnap1(v, lines, off){
+  if (off) return v;
+  let best = v, bd = LD_SNAP + 1e-9;
+  for (const l of lines){ const dd = Math.abs(l - v); if (dd < bd){ bd = dd; best = l; } }
+  return best;
+}
+// snap a moved box: whichever of its two edges is closest to a snap line wins
+function ldSnapMove(lo, size, lines, off){
+  const a = ldSnap1(lo, lines, off), b = ldSnap1(lo + size, lines, off);
+  const da = Math.abs(a - lo), db = Math.abs(b - (lo + size));
+  const hitA = a !== lo, hitB = b !== lo + size;
+  if (hitA && (!hitB || da <= db)) return a;
+  if (hitB) return b - size;
+  return lo;
+}
+function ldClampEdges(l, t, r, b, bd){
+  const cx = v => Math.max(bd[0], Math.min(bd[0] + bd[2], v));
+  const cy = v => Math.max(bd[1], Math.min(bd[1] + bd[3], v));
+  return [cx(l), cy(t), cx(r), cy(b)];
+}
+function ldClipMasks(d, cam){
+  const c = d.cams[cam]; if (!c || !c.crop) return;
+  const w = c.crop[2], h = c.crop[3];
+  c.masks = (c.masks || []).map(m => {
+    const l = Math.max(0, m[0]), t = Math.max(0, m[1]);
+    const r = Math.min(w, m[0] + m[2]), b = Math.min(h, m[1] + m[3]);
+    return (r - l >= 1 && b - t >= 1) ? [l, t, r - l, b - t] : null;
+  }).filter(Boolean);
+  if (d.sel.cam === cam && d.sel.mask != null && d.sel.mask >= c.masks.length) d.sel.mask = null;
+}
+function ldItems(d){
+  const cams = [], masks = [];
+  for (const n of Object.keys(d.cams)) if (d.cams[n].crop){
+    cams.push({kind: 'cam', cam: n});
+    (d.cams[n].masks || []).forEach((m, i) => masks.push({kind: 'mask', cam: n, idx: i}));
+  }
+  cams.sort((a, b) => { const ra = d.cams[a.cam].crop, rb = d.cams[b.cam].crop;
+                        return ra[2] * ra[3] - rb[2] * rb[3]; });
+  return {cams, masks};
+}
+function ldHandleAt(d, it, px, py){
+  const r = ldRect(d, it); if (!r) return null;
+  const s = d.scale, tol = LD_TOL_PX;
+  const l = r[0] * s, t = r[1] * s, rr = (r[0] + r[2]) * s, b = (r[1] + r[3]) * s;
+  if (px < l - tol || px > rr + tol || py < t - tol || py > b + tol) return null;
+  const nl = Math.abs(px - l) <= tol, nr = Math.abs(px - rr) <= tol;
+  const nt = Math.abs(py - t) <= tol, nb = Math.abs(py - b) <= tol;
+  const h = (nt ? 'n' : nb ? 's' : '') + (nl ? 'w' : nr ? 'e' : '');
+  return h || null;
+}
+function ldInside(d, it, px, py){
+  const r = ldRect(d, it); if (!r) return false;
+  const s = d.scale;
+  return px >= r[0] * s && px <= (r[0] + r[2]) * s && py >= r[1] * s && py <= (r[1] + r[3]) * s;
+}
+function ldSelItem(d){
+  if (d.sel.mask != null) return {kind: 'mask', cam: d.sel.cam, idx: d.sel.mask};
+  return d.cams[d.sel.cam] && d.cams[d.sel.cam].crop ? {kind: 'cam', cam: d.sel.cam} : null;
+}
+function ldHit(d, px, py){
+  const sel = ldSelItem(d), {cams, masks} = ldItems(d);
+  if (sel){ const h = ldHandleAt(d, sel, px, py); if (h) return {item: sel, handle: h}; }
+  for (const it of [...masks].reverse()){ const h = ldHandleAt(d, it, px, py); if (h) return {item: it, handle: h}; }
+  for (const it of cams){ const h = ldHandleAt(d, it, px, py); if (h) return {item: it, handle: h}; }
+  for (const it of [...masks].reverse()) if (ldInside(d, it, px, py)) return {item: it, handle: null};
+  for (const it of cams) if (ldInside(d, it, px, py)) return {item: it, handle: null};
+  return null;
+}
+const LD_CURSOR = {n:'ns-resize', s:'ns-resize', e:'ew-resize', w:'ew-resize',
+                   ne:'nesw-resize', sw:'nesw-resize', nw:'nwse-resize', se:'nwse-resize'};
+function ldPoint(d, ev){
+  const rc = d.ui.canvas.getBoundingClientRect();
+  return [ev.clientX - rc.left, ev.clientY - rc.top];
+}
+function ldCamUnset(d){ return !(d.cams[d.sel.cam] && d.cams[d.sel.cam].crop); }
+function ldPointerDown(ev){
+  const d = layoutDraw; if (!d || !d.img || ev.button !== 0) return;
+  const [px, py] = ldPoint(d, ev);
+  const fx = px / d.scale, fy = py / d.scale;
+  let hit = ldHit(d, px, py);
+  const selIt = ldSelItem(d);
+  if (d.tool === 'mask'){
+    const sh = selIt && selIt.kind === 'mask' && ldHandleAt(d, selIt, px, py);
+    hit = sh ? {item: selIt, handle: sh} : null;
+  } else if (hit && (ldCamUnset(d) || ev.shiftKey)) hit = null;   // no box yet, or Shift: a drag draws it fresh
+  d.ui.canvas.setPointerCapture(ev.pointerId);
+  if (hit){
+    const it = hit.item;
+    d.sel = {cam: it.cam, mask: it.kind === 'mask' ? it.idx : null};
+    d.drag = {mode: hit.handle ? 'resize' : 'move', item: it, handle: hit.handle,
+              sx: fx, sy: fy, orig: ldRect(d, it)};
+  } else if (d.tool === 'mask'){
+    const cam = d.cams[d.sel.cam];
+    if (!cam || !cam.crop){ d.status = 'Draw this camera first, then add masks.'; ldUpdateUI(); return; }
+    cam.masks = cam.masks || [];
+    cam.masks.push([0, 0, 1, 1]);
+    const it = {kind: 'mask', cam: d.sel.cam, idx: cam.masks.length - 1};
+    d.sel = {cam: it.cam, mask: it.idx};
+    d.drag = {mode: 'draw', item: it, sx: fx, sy: fy, orig: null, isNew: true};
+  } else {
+    d.sel = {cam: d.sel.cam, mask: null};
+    const it = {kind: 'cam', cam: d.sel.cam};
+    d.drag = {mode: 'draw', item: it, sx: fx, sy: fy, orig: ldRect(d, it), isNew: !d.cams[it.cam]};
+    if (!d.cams[it.cam]) d.cams[it.cam] = {crop: null, masks: []};
+  }
+  ev.preventDefault();
+  ldUpdateUI();
+}
+function ldPointerMove(ev){
+  const d = layoutDraw; if (!d || !d.img) return;
+  const [px, py] = ldPoint(d, ev);
+  const g = d.drag;
+  if (!g){
+    const hit = (d.tool === 'mask') ? null : ldHit(d, px, py);
+    d.ui.canvas.style.cursor = d.tool === 'mask' ? 'crosshair'
+      : hit ? (hit.handle ? LD_CURSOR[hit.handle] : (ldCamUnset(d) ? 'crosshair' : 'move')) : 'crosshair';
+    return;
+  }
+  const fx = px / d.scale, fy = py / d.scale, it = g.item;
+  const {xs, ys, b} = ldSnapLines(d, it), off = ev.altKey;
+  if (g.mode === 'move'){
+    const w = g.orig[2], h = g.orig[3];
+    let x = ldSnapMove(g.orig[0] + (fx - g.sx), w, xs, off);
+    let y = ldSnapMove(g.orig[1] + (fy - g.sy), h, ys, off);
+    x = Math.max(b[0], Math.min(b[0] + b[2] - w, x));
+    y = Math.max(b[1], Math.min(b[1] + b[3] - h, y));
+    ldSetRect(d, it, [x, y, w, h]);
+  } else {
+    let L, T, R, B;
+    if (g.mode === 'resize'){
+      L = g.orig[0]; T = g.orig[1]; R = L + g.orig[2]; B = T + g.orig[3];
+      const dx = fx - g.sx, dy = fy - g.sy, h = g.handle;
+      if (h.includes('w')) L = ldSnap1(L + dx, xs, off);
+      if (h.includes('e')) R = ldSnap1(R + dx, xs, off);
+      if (h.includes('n')) T = ldSnap1(T + dy, ys, off);
+      if (h.includes('s')) B = ldSnap1(B + dy, ys, off);
+      [L, T, R, B] = ldClampEdges(L, T, R, B, b);
+      if (R - L < LD_MIN){ if (h.includes('w')) L = R - LD_MIN; else R = L + LD_MIN; }
+      if (B - T < LD_MIN){ if (h.includes('n')) T = B - LD_MIN; else B = T + LD_MIN; }
+    } else {   // draw a fresh box from the press point to the pointer
+      L = Math.min(fx, g.sx); R = Math.max(fx, g.sx); T = Math.min(fy, g.sy); B = Math.max(fy, g.sy);
+      L = ldSnap1(L, xs, off); R = ldSnap1(R, xs, off); T = ldSnap1(T, ys, off); B = ldSnap1(B, ys, off);
+      [L, T, R, B] = ldClampEdges(L, T, R, B, b);
+      if (R - L < 1) R = L + 1;
+      if (B - T < 1) B = T + 1;
+    }
+    ldSetRect(d, it, [L, T, R - L, B - T]);
+  }
+  ldUpdateUI();
+}
+function ldPointerUp(ev){
+  const d = layoutDraw; if (!d || !d.drag) return;
+  const g = d.drag; d.drag = null;
+  try { d.ui.canvas.releasePointerCapture(ev.pointerId); } catch(e){}
+  const it = g.item;
+  if (g.mode === 'draw'){
+    const r = ldRect(d, it);
+    if (!r || r[2] < 8 || r[3] < 8){                 // a click, not a box: undo
+      if (it.kind === 'mask'){ d.cams[it.cam].masks.pop(); d.sel.mask = null; }
+      else if (g.isNew){ delete d.cams[it.cam]; }
+      else d.cams[it.cam].crop = g.orig;
+    } else if (it.kind === 'cam') ldClipMasks(d, it.cam);
+    if (it.kind === 'mask') d.tool = 'cam';
+  } else if (it.kind === 'cam' && g.mode === 'resize') ldClipMasks(d, it.cam);
+  ldUpdateUI();
+}
+function ldNudge(ev){
+  const d = layoutDraw;
+  if (!layoutDrawing || !d || !d.img) return;
+  const tg = ev.target && ev.target.tagName;
+  if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT') return;
+  const k = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[ev.key];
+  if (!k) return;
+  const it = ldSelItem(d); if (!it) return;
+  const step = ev.shiftKey ? 10 : 1, r = ldRect(d, it), b = ldBounds(d, it);
+  const x = Math.max(b[0], Math.min(b[0] + b[2] - r[2], r[0] + k[0] * step));
+  const y = Math.max(b[1], Math.min(b[1] + b[3] - r[3], r[1] + k[1] * step));
+  ldSetRect(d, it, [x, y, r[2], r[3]]);
+  ev.preventDefault(); ldUpdateUI();
+}
+function ldDelete(){
+  const d = layoutDraw; if (!d) return;
+  if (d.sel.mask != null){
+    d.cams[d.sel.cam].masks.splice(d.sel.mask, 1); d.sel.mask = null; d.status = '';
+  } else if (d.sel.cam === 'main'){
+    d.status = 'The main camera cannot be removed.';
+  } else if (d.cams[d.sel.cam]){
+    delete d.cams[d.sel.cam]; d.status = d.sel.cam + ' removed.';
+  }
+  ldUpdateUI();
+}
+let _ldHatch = null;
+function ldHatch(ctx){
+  if (_ldHatch) return _ldHatch;
+  const c = document.createElement('canvas'); c.width = c.height = 8;
+  const g = c.getContext('2d');
+  g.strokeStyle = 'rgba(255,60,60,0.9)'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(0, 8); g.lineTo(8, 0); g.moveTo(-2, 2); g.lineTo(2, -2);
+  g.moveTo(6, 10); g.lineTo(10, 6); g.stroke();
+  _ldHatch = ctx.createPattern(c, 'repeat');
+  return _ldHatch;
+}
+function ldPaint(){
+  const d = layoutDraw, cv = d && d.ui.canvas; if (!cv || !d.scale) return;
+  const ctx = cv.getContext('2d'), s = d.scale * d.dpr;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = '#0a0a14'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (d.img) ctx.drawImage(d.img, 0, 0, cv.width, cv.height);
+  for (const [n, c] of Object.entries(d.cams)){
+    if (!c.crop) continue;
+    const [x, y, w, h] = c.crop, col = ldColor(n), isSel = d.sel.cam === n && d.sel.mask == null;
+    ctx.fillStyle = col + '22'; ctx.fillRect(x * s, y * s, w * s, h * s);
+    ctx.strokeStyle = col; ctx.lineWidth = (isSel ? 3 : 2) * d.dpr;
+    ctx.strokeRect(x * s, y * s, w * s, h * s);
+    ctx.font = (13 * d.dpr) + 'px sans-serif'; ctx.textBaseline = 'top';
+    const tw = ctx.measureText(n).width + 8 * d.dpr;
+    ctx.fillStyle = col; ctx.fillRect(x * s, y * s, tw, 17 * d.dpr);
+    ctx.fillStyle = '#000'; ctx.fillText(n, x * s + 4 * d.dpr, y * s + 2 * d.dpr);
+    (c.masks || []).forEach((m, i) => {
+      const mx = (x + m[0]) * s, my = (y + m[1]) * s, mw = m[2] * s, mh = m[3] * s;
+      ctx.fillStyle = 'rgba(255,0,0,0.25)'; ctx.fillRect(mx, my, mw, mh);
+      ctx.fillStyle = ldHatch(ctx); ctx.fillRect(mx, my, mw, mh);
+      const ms = d.sel.cam === n && d.sel.mask === i;
+      ctx.strokeStyle = ms ? '#ffe600' : '#ff4040'; ctx.lineWidth = (ms ? 3 : 1.5) * d.dpr;
+      ctx.strokeRect(mx, my, mw, mh);
+    });
+  }
+  const sel = ldSelItem(d), r = sel && ldRect(d, sel);
+  if (r){
+    const hs = 4 * d.dpr;
+    const xs = [r[0], r[0] + r[2] / 2, r[0] + r[2]], ys = [r[1], r[1] + r[3] / 2, r[1] + r[3]];
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
+    xs.forEach((xx, i) => ys.forEach((yy, j) => {
+      if (i === 1 && j === 1) return;
+      ctx.fillRect(xx * s - hs, yy * s - hs, 2 * hs, 2 * hs);
+      ctx.strokeRect(xx * s - hs, yy * s - hs, 2 * hs, 2 * hs);
+    }));
+  }
+}
+function ldReadout(d){
+  const it = ldSelItem(d);
+  if (d.sel.mask != null && it){
+    const m = d.cams[d.sel.cam].masks[d.sel.mask], r = ldRect(d, it);
+    return `${d.sel.cam} mask ${d.sel.mask + 1}: x ${m[0]}  y ${m[1]}  w ${m[2]}  h ${m[3]}` +
+           `  (crop-relative; in frame x ${r[0]} y ${r[1]})`;
+  }
+  if (!it) return `${d.sel.cam}: not set — drag on the frame to draw it`;
+  const r = ldRect(d, it), nm = (d.cams[d.sel.cam].masks || []).length;
+  return `${d.sel.cam}: x ${r[0]}  y ${r[1]}  w ${r[2]}  h ${r[3]}` + (nm ? `  · ${nm} mask(s)` : '');
+}
+function ldUpdateUI(){
+  const d = layoutDraw; if (!d) return;
+  ldPaint();
+  const u = d.ui;
+  if (u.readout) u.readout.textContent = ldReadout(d);
+  if (u.status) u.status.textContent = d.status || '';
+  if (u.time){
+    u.time.value = d.t != null ? Math.round(d.t * 10) / 10 : '';
+    u.slider.max = d.dur || 0; u.slider.value = d.t || 0;
+    u.slider.disabled = u.time.disabled = u.minus.disabled = u.plus.disabled = !d.dur;
+    u.dur.textContent = d.dur ? '/ ' + d.dur.toFixed(0) + ' s' : '';
+  }
+  for (const [n, b] of Object.entries(u.camBtns || {})){
+    const on = d.sel.cam === n && d.sel.mask == null;
+    b.style.outline = on ? '2px solid ' + ldColor(n) : 'none';
+    b.style.opacity = d.cams[n] && d.cams[n].crop ? 1 : 0.6;
+  }
+  if (u.maskBtn) u.maskBtn.style.outline = d.tool === 'mask' ? '2px solid #ffe600' : 'none';
+  if (u.grid){
+    // keep the numeric grid in sync with the drawn boxes (rebuilt when cameras appear/vanish)
+    const have = Object.keys(d.cams).filter(n => d.cams[n].crop).join(',');
+    if (u.gridKeys !== have) ldBuildGrid();
+    else u.grid.querySelectorAll('input').forEach(inp => {
+      const c = d.cams[inp.dataset.cam];
+      if (c && c.crop && document.activeElement !== inp) inp.value = c.crop[Number(inp.dataset.idx)];
+    });
+  }
+}
+function ldBuildGrid(){
+  const d = layoutDraw, g = d.ui.grid; if (!g) return;
+  g.replaceChildren();
+  ['camera', 'x', 'y', 'w', 'h'].forEach(h => g.appendChild(_el('span', 'hint', h)));
+  const names = Object.keys(d.cams).filter(n => d.cams[n].crop);
+  d.ui.gridKeys = names.join(',');
+  for (const n of names){
+    g.appendChild(_el('span', 'auto-cam', n));
+    d.cams[n].crop.forEach((v, i) => {
+      const inp = document.createElement('input');
+      inp.type = 'number'; inp.value = v; inp.dataset.cam = n; inp.dataset.idx = i;
+      inp.onchange = () => {
+        const val = parseInt(inp.value, 10);
+        if (!isNaN(val) && d.cams[n] && d.cams[n].crop){
+          d.cams[n].crop[i] = val; ldClipMasks(d, n);
+        }
+        inp.value = d.cams[n].crop[i];
+        ldUpdateUI();
+      };
+      g.appendChild(inp);
+    });
+  }
+}
+function renderLayoutDraw(card){
+  const d = layoutDraw, u = d.ui = {};
+  card.appendChild(_el('div', 'hint',
+    'Pick a camera, then drag on the frame to draw its box (Shift+drag redraws it from scratch). Drag inside a box to move it, drag its edges/corners to ' +
+    'resize (snaps to the frame border and other boxes; hold Alt to disable). Arrow keys nudge 1 px (Shift 10 px).'));
+  const bar = _el('div', 'auto-actions layout-draw-bar');
+  u.camBtns = {};
+  const names = ['main', 'corner_left', 'corner_right'];
+  Object.keys(d.cams).forEach(n => { if (!names.includes(n)) names.push(n); });
+  for (const n of names){
+    const b = _el('button', null, n);
+    b.style.borderLeft = '4px solid ' + ldColor(n);
+    b.onclick = () => { d.sel = {cam: n, mask: null}; d.tool = 'cam'; ldUpdateUI(); };
+    u.camBtns[n] = b; bar.appendChild(b);
+  }
+  u.maskBtn = _el('button', null, '+ mask');
+  u.maskBtn.title = 'Then drag inside the selected camera to draw a blanked-out overlay region';
+  u.maskBtn.onclick = () => { d.tool = d.tool === 'mask' ? 'cam' : 'mask'; ldUpdateUI(); };
+  bar.appendChild(u.maskBtn);
+  const del = _el('button', null, 'Delete');
+  del.title = 'Remove the selected mask, or the selected corner camera (main cannot be removed)';
+  del.onclick = ldDelete;
+  bar.appendChild(del);
+  card.appendChild(bar);
+  const tb = _el('div', 'auto-actions layout-draw-bar');
+  u.minus = _el('button', null, '−10 s'); u.plus = _el('button', null, '+10 s');
+  u.time = document.createElement('input'); u.time.type = 'number'; u.time.step = '0.5'; u.time.min = '0';
+  u.time.style.width = '70px';
+  u.slider = document.createElement('input'); u.slider.type = 'range'; u.slider.min = 0; u.slider.step = 0.5;
+  u.slider.style.width = '260px';
+  u.dur = _el('span', 'hint', '');
+  const go = t => { d.saved = false; u.savedCb.checked = false; ldLoadFrame(Math.max(0, t)); };
+  u.minus.onclick = () => go((d.t || 0) - 10);
+  u.plus.onclick = () => go((d.t || 0) + 10);
+  u.time.onchange = () => { const v = parseFloat(u.time.value); if (!isNaN(v)) go(v); };
+  u.slider.oninput = () => { u.time.value = u.slider.value; };
+  u.slider.onchange = () => go(parseFloat(u.slider.value));
+  const lab = document.createElement('label'); lab.className = 'hint';
+  u.savedCb = document.createElement('input'); u.savedCb.type = 'checkbox'; u.savedCb.checked = d.saved;
+  u.savedCb.onchange = () => { d.saved = u.savedCb.checked; ldLoadFrame(d.saved ? null : (d.t != null ? d.t : null)); };
+  lab.append(u.savedCb, ' saved median frame');
+  tb.append(_el('span', 'hint', 'Frame at'), u.minus, u.time, u.plus, u.slider, u.dur, lab);
+  card.appendChild(tb);
+  const wrap = _el('div', 'layout-canvas-wrap');
+  u.canvas = document.createElement('canvas'); u.canvas.className = 'layout-canvas';
+  wrap.appendChild(u.canvas); card.appendChild(wrap);
+  u.canvas.onpointerdown = ldPointerDown; u.canvas.onpointermove = ldPointerMove;
+  u.canvas.onpointerup = ldPointerUp; u.canvas.onpointercancel = ldPointerUp;
+  u.readout = _el('div', 'layout-crops', ''); card.appendChild(u.readout);
+  u.status = _el('div', 'auto-msg', ''); card.appendChild(u.status);
+  u.grid = _el('div', 'layout-edit'); card.appendChild(u.grid);
+  ldBuildGrid(); ldSizeCanvas(); ldUpdateUI();
+}
+document.addEventListener('keydown', ldNudge);
+window.addEventListener('resize', () => { if (layoutDrawing && layoutDraw){ ldSizeCanvas(); ldPaint(); } });
+function _el(tag, cls, text){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function _num(v, d){ return (v == null || isNaN(Number(v))) ? '—' : Number(v).toFixed(d); }
+
+function autoMethodText(rec){
+  const n = rec.metrics && rec.metrics.n_tags;
+  switch (rec.method){
+    case 'full_solve':   return `Full solve from ${n != null ? n : '?'} tags`;
+    case 'verify':       return 'Existing calibration verified';
+    case 'pose_resolve': return "Pose re-solved against the event's lens";
+    case 'operator_confirm': return 'Existing calibration confirmed by the operator';
+    default:             return rec.status === 'running' ? 'Calibrating…' : '';
+  }
+}
+function autoMetricsText(m){
+  if (!m) return '';
+  const bits = [];
+  if (m.n_tags != null) bits.push(`${m.n_tags} tags`);
+  if (m.rms_px != null) bits.push(`rms ${_num(m.rms_px, 2)} px`);
+  if (m.val_best_m != null || m.val_median_m != null || m.val_worst_m != null){
+    bits.push(`validation best/median/worst ${_num(m.val_best_m, 2)} / ${_num(m.val_median_m, 2)}`
+      + ` / ${_num(m.val_worst_m, 2)} m` + (m.val_frames ? ` over ${m.val_frames} frames` : ''));
+  }
+  if (m.center_shift_m != null) bits.push(`centre shift ${_num(m.center_shift_m, 2)} m`);
+  if (m.rotation_delta_deg != null) bits.push(`rotation ${_num(m.rotation_delta_deg, 1)}°`);
+  if (m.located_tags && m.located_tags.length) bits.push(`${m.located_tags.length} located`);
+  return bits.join(' · ');
+}
+function setAutoCardMsg(cam, text, err){
+  if (text) autoCardMsg[cam] = {text, err: !!err}; else delete autoCardMsg[cam];
+  renderAutoPanel();
+}
+
+function renderAutoPanel(){
+  const wrap = document.getElementById('autoCards');
+  wrap.replaceChildren();
+  const event = autoEvent();
+  const running = autoAnyRunning();
+  document.getElementById('autoRerunAllBtn').disabled = !event || running;
+  const ps = document.getElementById('autoPanelStatus');
+  if (!ps.dataset.sticky){
+    ps.className = 'auto-msg';
+    ps.textContent = !event ? 'No event loaded.'
+      : running ? 'Calibrating cameras… (this page refreshes every 3 s)'
+      : (!Object.keys(autoRecords).length ? 'No automatic calibration for this event yet.' : '');
+  }
+  for (const cam of autoCameraList()) wrap.appendChild(renderAutoCard(cam, autoRecords[cam]));
+}
+
+function renderAutoCard(cam, rec){
+  const card = _el('div', 'auto-card');
+  const head = _el('div', 'auto-card-head');
+  head.appendChild(_el('span', 'auto-cam', cam));
+  const st = rec && rec.status;
+  head.appendChild(_el('span', 'auto-badge ' + (st ? 'st-' + st : 'st-none'),
+                       st ? (AUTO_STATUS_TEXT[st] || st) : 'not run yet'));
+  card.appendChild(head);
+
+  const actions = _el('div', 'auto-actions');
+  if (!rec){
+    card.classList.add('auto-empty');
+    card.appendChild(_el('div', 'auto-reason', 'Not run yet for this event.'));
+    const run = _el('button', null, 'Run');
+    run.disabled = !autoEvent() || autoAnyRunning();
+    run.onclick = () => rerunAuto(cam);
+    const man = _el('button', null, 'Correct manually');
+    man.onclick = () => correctManually(cam);
+    actions.append(run, man);
+  } else {
+    if (autoExpanded.has(cam)) card.classList.add('expanded');
+    const method = autoMethodText(rec);
+    if (method) card.appendChild(_el('div', 'auto-line auto-method', method));
+    if (rec.match_key){
+      let ref = `Reference ${rec.match_key}`;
+      if (rec.timestamp != null) ref += ` @ ${_num(rec.timestamp, 0)} s`;
+      if (rec.epoch) ref += ` · epoch ${rec.epoch}`;
+      if (rec.resolved_version) ref += ` · saved as ${rec.resolved_version}`;
+      card.appendChild(_el('div', 'auto-line', ref));
+    }
+    const metrics = autoMetricsText(rec.metrics);
+    if (metrics) card.appendChild(_el('div', 'auto-metrics', metrics));
+    if (rec.reason) card.appendChild(_el('div', 'auto-reason', rec.reason));
+    const unused = (rec.metrics && rec.metrics.unused_visible_tags) || [];
+    if (unused.length){
+      card.appendChild(_el('div', 'auto-warn',
+        `Edge lens unverified: tag${unused.length > 1 ? 's' : ''} ${unused.join(', ')}`
+        + ` ${unused.length > 1 ? "weren't" : "wasn't"} decoded — check their orange labels sit on the tags`));
+    }
+    const previewUrl = `/api/calibration/auto/preview?event=${encodeURIComponent(autoEvent())}`
+      + `&camera=${encodeURIComponent(cam)}&t=${encodeURIComponent(rec.created_at || '')}`;
+    if (rec.preview && st !== 'running' && autoPreviewFailed.has(previewUrl)){
+      card.appendChild(_el('div', 'hint', 'Overlay preview unavailable.'));
+    } else if (rec.preview && st !== 'running'){
+      const img = _el('img', 'auto-preview');
+      img.alt = `${cam} auto-calibration overlay`;
+      img.title = 'Click to enlarge / shrink';
+      img.src = previewUrl;
+      img.onerror = () => {
+        autoPreviewFailed.add(previewUrl);   // don't re-request it on every re-render
+        img.replaceWith(_el('div', 'hint', 'Overlay preview unavailable.'));
+      };
+      img.onclick = () => {
+        if (autoExpanded.has(cam)) autoExpanded.delete(cam); else autoExpanded.add(cam);
+        card.classList.toggle('expanded', autoExpanded.has(cam));
+      };
+      card.appendChild(img);
+    }
+    if (st === 'ready'){
+      const ok = _el('button', 'primary', 'Confirm');
+      ok.title = 'Save this calibration as a new version';
+      ok.onclick = () => confirmAuto(cam);
+      actions.appendChild(ok);
+    }
+    // "Looks right": keep the camera's existing epoch as is (no new version). Only
+    // when there IS an epoch — a failed fresh solve has nothing to keep.
+    if ((st === 'failed' || st === 'ready') && rec.epoch){
+      const good = _el('button', null, 'Confirm good');
+      good.title = `Keep epoch ${rec.epoch} as is — no new version is saved, and later `
+        + 'event loads leave this camera alone (Re-run still re-checks it)'
+        + (rec.overlay_of === 'candidate'
+           ? '. Note: the overlay shows this run\'s re-solved candidate, not that epoch.' : '');
+      good.onclick = () => acceptAuto(cam);
+      actions.appendChild(good);
+    }
+    const man = _el('button', null, 'Correct manually');
+    man.onclick = () => correctManually(cam);
+    const rerun = _el('button', null, 'Re-run');
+    rerun.disabled = st === 'running' || autoAnyRunning();
+    rerun.onclick = () => rerunAuto(cam);
+    actions.append(man, rerun);
+  }
+  const msg = autoCardMsg[cam];
+  if (msg) actions.appendChild(_el('span', 'auto-msg' + (msg.err ? ' err' : ''), msg.text));
+  card.appendChild(actions);
+  return card;
+}
+
+async function _postJson(url, body){
+  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                              body: JSON.stringify(body)});
+  let j = {};
+  try { j = await r.json(); } catch(e){ /* non-JSON error body */ }
+  return {r, j, err: (!r.ok || j.error) ? (j.error || j.detail || `HTTP ${r.status}`) : null};
+}
+
+async function confirmAuto(cam){
+  const event = autoEvent();
+  setAutoCardMsg(cam, 'Saving…');
+  try {
+    const {j, err} = await _postJson('/api/calibration/auto/confirm', {event, camera: cam});
+    if (err){ setAutoCardMsg(cam, 'Confirm failed: ' + err, true); return; }
+    setAutoCardMsg(cam, j.version_id ? `Saved as version ${j.version_id} ✓` : 'Confirmed ✓');
+    await loadAutoStatus();
+    // A new version exists now: refresh the versions list / drift marks, and
+    // re-restore the manual editor for this camera (now, or when it next opens).
+    loadVersions();
+    loadDrift().then(populateMatchSelector);
+    if (cam === document.getElementById('camera').value){
+      if (document.getElementById('manualDetails').open) refreshForSelection();
+      else manualStale = true;
+    }
+  } catch(e){ setAutoCardMsg(cam, 'Confirm error: ' + e.message, true); }
+}
+
+// "Confirm good": mark the camera's existing epoch operator-confirmed (no new version).
+async function acceptAuto(cam){
+  const event = autoEvent();
+  setAutoCardMsg(cam, 'Saving…');
+  try {
+    const {j, err} = await _postJson('/api/calibration/auto/accept', {event, camera: cam});
+    if (err){ setAutoCardMsg(cam, 'Confirm good failed: ' + err, true); return; }
+    setAutoCardMsg(cam, `Kept epoch ${j.epoch} ✓`);
+    await loadAutoStatus();
+  } catch(e){ setAutoCardMsg(cam, 'Confirm good error: ' + e.message, true); }
+}
+
+// Re-run one camera (cam) or all of them (no cam). force re-runs ready /
+// verified / confirmed records too.
+async function rerunAuto(cam){
+  const event = autoEvent();
+  if (!event) return;
+  const body = {event, force: true};
+  if (cam) body.camera = cam;
+  const ps = document.getElementById('autoPanelStatus');
+  const say = (text, err) => {
+    if (cam){ setAutoCardMsg(cam, text, err); return; }
+    ps.dataset.sticky = '1'; ps.textContent = text; ps.className = 'auto-msg' + (err ? ' err' : '');
+    setTimeout(() => { delete ps.dataset.sticky; renderAutoPanel(); }, 6000);
+  };
+  try {
+    const {r, err} = await _postJson('/api/calibration/auto/run', body);
+    if (r.status === 409){ say('A run is already in progress for this event.', true); }
+    else if (r.status === 404){ say("Auto-calibration isn't available on this server.", true); }
+    else if (err){ say('Re-run failed: ' + err, true); }
+    else { say(cam ? 'Re-run started…' : 'Re-running all cameras…'); }
+  } catch(e){ say('Re-run error: ' + e.message, true); }
+  await loadAutoStatus();
+  // The run may not have flipped to "running" by the first status read — poll once more.
+  if (!autoPollTimer) autoPollTimer = setTimeout(loadAutoStatus, 3000);
+}
+
+// Open the manual editor on camera `cam`, starting from the auto run's frame and
+// aggregated tag corners, so the operator only adds the undecoded tags and Solves.
+async function correctManually(cam){
+  const rec = autoRecords[cam] || null;
+  const seq = ++frameLoadSeq;          // supersedes any in-flight restore
+  manualStale = false;                 // ...and the open below must not start another
+  openManual();
+  document.getElementById('camera').value = cam;
+  // Version anchor: like Confirm — event start when this camera has no versions
+  // yet, else the reference match (when it is in the selector).
+  let hasVersions = true;
+  try {
+    const r = await fetch(`/api/calibration/versions?event=${encodeURIComponent(autoEvent())}`
+      + `&camera=${encodeURIComponent(cam)}`);
+    if (r.ok) hasVersions = ((await r.json()).versions || []).length > 0;
+  } catch(e){ /* assume versions exist → anchor at the reference match */ }
+  if (seq !== frameLoadSeq) return;
+  populateMatchSelector();             // drift markers are per camera
+  const sel = document.getElementById('matchSel');
+  const mk = rec && rec.match_key;
+  sel.value = (hasVersions && mk && [...sel.options].some(o => o.value === mk)) ? mk : '';
+  if (rec && rec.timestamp != null) document.getElementById('timestamp').value = rec.timestamp;
+  loadVersions();
+  refreshAutofix();
+  document.getElementById('manualDetails').scrollIntoView({behavior: 'smooth', block: 'start'});
+
+  if (!rec || !rec.match_key){
+    // Nothing to start from (no record, or the run never got footage): plain grab.
+    await grabFrame({silent: true, seq});
+    if (seq !== frameLoadSeq) return;
+    setStatus(`${cam}: no automatic result to start from — grab a frame, click tags, then Solve.`, 'rms-warn');
+    return;
+  }
+  // The auto_tags are crop pixels of THIS match's footage at THIS timestamp, so
+  // grab exactly that frame (explicit match_key: the server reads local footage).
+  const ts = (rec.timestamp != null) ? Number(rec.timestamp)
+           : (parseFloat(document.getElementById('timestamp').value) || 75);
+  const grabbed = await grabFrame({matchKey: rec.match_key, videoPath: null, ts, silent: true, seq});
+  if (seq !== frameLoadSeq) return;
+  // Preload AFTER the grab (which sets autoTags to the single-frame detections).
+  const tags = rec.auto_tags || {};
+  autoTags = JSON.parse(JSON.stringify(tags));
+  // Centre points the automatic locator found for undecoded tags.
+  manualTags = (rec.manual_tags || []).map(m => ({id: m.id, u: m.u, v: m.v}));
+  heldOut = new Set(); pendingPixel = null;
+  currentFrameSource = {match_key: rec.match_key, video_path: null, timestamp: ts};
+  // Where the automatic candidate predicts every tag: one click near a label places it.
+  predictedTags = {};
+  try {
+    const pr = await fetch(`/api/calibration/predicted-tags?event=${encodeURIComponent(autoEvent())}`
+      + `&camera=${encodeURIComponent(cam)}`);
+    if (pr.ok && seq === frameLoadSeq) predictedTags = (await pr.json()).tags || {};
+  } catch(e){ /* labels just won't show */ }
+  if (seq !== frameLoadSeq) return;
+  redrawFrame(); drawMap(); renderRows();
+  const n = Object.keys(autoTags).length;
+  const unused = (rec.metrics && rec.metrics.unused_visible_tags) || [];
+  const extra = unused.length ? ` (the overlay above flags ${unused.join(', ')})` : '';
+  if (!grabbed){
+    const why = document.getElementById('statusLine').textContent;
+    setStatus(`Loaded ${n} tags from the automatic run, but the frame from ${rec.match_key} `
+      + `@ ${ts} s couldn't be grabbed (${why}) — fix that before solving.`, 'rms-err');
+    return;
+  }
+  setStatus(`Loaded ${n} tags from the automatic run (${rec.match_key} @ ${ts} s). Click the `
+    + `real tag next to an orange label${extra} to place it — one click each; the labels move `
+    + `as the fit improves. Then Solve & preview to save.`, 'rms-info');
+}
+
+function setStatus(msg,cls){ const el=document.getElementById('statusLine');
+  el.textContent=msg; el.className=cls||'rms-info'; }
+</script>
+</body>
+</html>

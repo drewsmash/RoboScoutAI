@@ -1,0 +1,34 @@
+{
+  "run_name": "det_v5_yolo26l_1280",
+  "arch": "yolo26l",
+  "imgsz": 1280,
+  "epochs": 40,
+  "elapsed_min": 143.96,
+  "best_pt": "/workspace/det_v5_runs/det_v5_yolo26l_1280/weights/best.pt",
+  "mAP50": 0.8681,
+  "mAP50-95": 0.6909,
+  "precision": 0.8391,
+  "recall": 0.7873,
+  "per_class": {
+    "fuel_ball": {
+      "mAP50": 0.8184,
+      "mAP50-95": 0.6131
+    },
+    "robot": {
+      "mAP50": 0.8492,
+      "mAP50-95": 0.6347
+    },
+    "hub_opening": {
+      "mAP50": 0.8317,
+      "mAP50-95": 0.7482
+    },
+    "blue_bumper": {
+      "mAP50": 0.9065,
+      "mAP50-95": 0.7085
+    },
+    "red_bumper": {
+      "mAP50": 0.9349,
+      "mAP50-95": 0.7501
+    }
+  }
+}

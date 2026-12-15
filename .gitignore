@@ -10,9 +10,17 @@ dist/
 *.mp4
 .mypy_cache/
 *.onnx
-models/
+# Root-only runtime dirs (do not hide vendored parallax/data or parallax/models).
+/models/
+/data/
 packaging/certs/
 *.pt
+*.tar
+# Nested parallax/.gitignore un-ignores some best.pt paths — keep weights out of git.
+parallax/**/*.pt
+parallax/**/*.tar
+parallax/**/*.onnx
+parallax/**/*.engine
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -20,6 +28,7 @@ __pycache__/
 update-state.json
 .venv/
 venv/
+**/parallax/.venv/
 web/.DS_Store
 desktop-downloads/
 # Git updater channel — allow named desktop binaries to be tracked.
@@ -36,4 +45,46 @@ release-artifacts/
 !release-artifacts/UPDATE.txt
 !release-artifacts/update-channel.txt
 !release-artifacts/README.md
-data/
+# Parallax weights are fetched via scripts/fetch_parallax_weights.py (or HF).
+# Keep small non-weight assets under parallax/ trackable.
+!parallax/**/*.md
+!parallax/**/*.json
+!parallax/**/*.py
+!parallax/**/*.sh
+!parallax/**/*.html
+!parallax/**/*.css
+!parallax/**/*.js
+!parallax/**/*.svg
+!parallax/**/*.txt
+!parallax/**/*.toml
+!parallax/**/*.yml
+!parallax/**/*.yaml
+!parallax/**/*.example
+!parallax/**/.gitattributes
+!parallax/**/.gitignore
+!parallax/**/.lfsconfig
+!parallax/**/.python-version
+!parallax/**/LICENSE
+!parallax/UPSTREAM_SHA.txt
+# Optional: large STEP CAD is useful for Blender calib but huge — keep ignored.
+parallax/data/field/*.step
+parallax/**/.venv/
+# Training image sets (runtime only needs the .pt weights, fetched separately).
+parallax/data/bumper_hardneg_equipment/
+parallax/data/bumper_hardneg_2026cur/
+parallax/data/hub_zone_distill/
+parallax/data/teacher/crops/
+parallax/data/teacher/labels/
+parallax/data/videos/
+parallax/data/frames/
+parallax/data/results/
+parallax/showcase/**/*.mp4
+parallax/frc_scorer.db
+
+# FINAL: never commit Parallax model weights (fetch script / HF).
+*.pt
+*.tar
+parallax/**/weights/**
+parallax/data/teacher/models/**
+parallax/data/calib_kp/models/**
+parallax/models/*.pt

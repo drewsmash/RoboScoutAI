@@ -186,6 +186,17 @@
         <button type="button" class="btn tonal small" id="settings-clear-book">Clear scout book</button>
         <p class="tool-meta">Removes saved matches and pick ranks in this browser. Notes stay until you clear them on Teams.</p>
       </article>
+      <article class="tool-block" id="parallax-block">
+        <h3>Parallax engine</h3>
+        <p class="tool-meta">Full multi-camera field tracking from Team 2102’s Parallax (AGPL), vendored under <code>parallax/</code>. Needs a GPU for SAM 3; keys go in <code>parallax/.env</code>.</p>
+        <p class="tool-meta" id="parallax-status">Checking Parallax…</p>
+        <div class="composer-actions tight">
+          <button type="button" class="btn tonal small" id="parallax-start">Start Parallax</button>
+          <button type="button" class="btn tonal small" id="parallax-stop">Stop</button>
+          <a class="btn tonal small" id="parallax-open" href="http://127.0.0.1:8004/" target="_blank" rel="noopener">Open UI</a>
+        </div>
+        <p class="tool-meta" id="parallax-season-hint">New game year? See Settings → season plan, or <code>docs/PARALLAX.md</code>.</p>
+      </article>
     </div>
   </section>
 

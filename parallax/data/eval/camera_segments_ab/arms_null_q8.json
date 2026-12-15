@@ -1,0 +1,10 @@
+[
+ {
+  "label": "q8null_off",
+  "video": "/home/nick/AI/frc-vision-scorer/data/eval/camera_segments_synth/2026cur_qm8_synth_null.mp4",
+  "match_key": "2026cur_qm8",
+  "event": "2026cur",
+  "cfg": {},
+  "gt": true
+ }
+]

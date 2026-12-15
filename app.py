@@ -16,7 +16,8 @@ from pydantic import BaseModel, Field
 
 from ramscout import __version__, managed
 from ramscout.detect import TRACKER_MODES, list_strategies
-from ramscout.gameconfig import public_game
+from ramscout.gameconfig import new_season_plan, public_game
+from ramscout import parallax_bridge
 from ramscout.ingest import is_youtube_url, resolve_cookies_path
 from ramscout.paths import is_frozen, jobs_dir, web_dir
 from ramscout.picklist import (
@@ -138,6 +139,7 @@ def health() -> dict:
     from ramscout.deps import check_deps
 
     deps = check_deps()
+    parallax = parallax_bridge.status()
     return {
         "status": "ok" if deps.get("ok") else "degraded",
         "version": __version__,
@@ -148,6 +150,14 @@ def health() -> dict:
         "detector": deps.get("detector") or {},
         "notes": list(deps.get("notes") or []),
         "scout_model": _scout_model_status(),
+        "parallax": {
+            "available": parallax.get("available"),
+            "running": parallax.get("running"),
+            "weights_ready": parallax.get("weights_ready"),
+            "weights_total": parallax.get("weights_total"),
+            "ui_url": parallax.get("ui_url"),
+            "upstream_sha": parallax.get("upstream_sha"),
+        },
     }
 
 
@@ -241,6 +251,35 @@ def updates_download() -> dict:
 @app.get("/api/game")
 def game_config(year: int | None = None) -> dict:
     return public_game(year)
+
+
+@app.get("/api/game/new-season")
+def game_new_season(year: int = 2027) -> dict:
+    """Checklist for standing up a new FRC game year (RoboScoutAI + Parallax)."""
+    return new_season_plan(year)
+
+
+@app.get("/api/parallax/status")
+def parallax_status() -> dict:
+    return parallax_bridge.status()
+
+
+@app.post("/api/parallax/start")
+def parallax_start() -> dict:
+    result = parallax_bridge.start()
+    if not result.get("ok"):
+        raise HTTPException(status_code=500, detail=result.get("error") or "start failed")
+    return result
+
+
+@app.post("/api/parallax/stop")
+def parallax_stop() -> dict:
+    return parallax_bridge.stop()
+
+
+@app.get("/api/parallax/seasons")
+def parallax_seasons() -> dict:
+    return {"seasons": parallax_bridge.seasons_summary(), "checklist": parallax_bridge.new_game_checklist()}
 
 
 @app.get("/api/trackers")

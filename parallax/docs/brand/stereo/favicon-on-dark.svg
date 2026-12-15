@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges" role="img" aria-label="Parallax">
+<title>Parallax</title>
+<style>.ink{fill:#e8eaf0}</style>
+<defs><clipPath id="px-fav-dark"><path transform="translate(4 2)" d="M0 0H8V1H9V6H8V7H3V12H0ZM3 2V5H6V2Z"/></clipPath></defs>
+<g fill="#3b82f6"><path transform="translate(3 2)" d="M0 0H8V1H9V6H8V7H3V12H0ZM3 2V5H6V2Z"/></g>
+<g fill="#ef4444"><path transform="translate(4 2)" d="M0 0H8V1H9V6H8V7H3V12H0ZM3 2V5H6V2Z"/></g>
+<g class="ink" clip-path="url(#px-fav-dark)"><path transform="translate(3 2)" d="M0 0H8V1H9V6H8V7H3V12H0ZM3 2V5H6V2Z"/></g>
+</svg>

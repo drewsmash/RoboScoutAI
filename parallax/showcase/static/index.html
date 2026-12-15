@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parallax: FRC robot tracking from broadcast video</title>
+<meta name="description" content="Parallax tracks all six robots in an FRC match from the event broadcast, names them by reading bumper numbers, and turns that into field positions and scouting data. Built by FRC Team 2102, Team Paradox.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0e1223">
+<link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/static/brand/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/css/site.css">
+<script type="module" src="/static/js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="/" aria-label="Parallax home">
+      <img src="/static/brand/wordmark-dark.svg" alt="Parallax" width="120" height="21">
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="/how-it-works" data-nav="how-it-works">How it works</a>
+      <a href="/events" data-nav="events">Events</a>
+    </nav>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <noscript><div class="wrap"><p class="notice">This site draws its field maps and replays with JavaScript. Turn it on to see them.</p></div></noscript>
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <p class="footer-who">Built by FRC Team 2102, Team Paradox. Parallax is open source under the AGPL-3.0: <a href="https://github.com/Paradox2102/frc-vision-scorer">source on GitHub</a>.</p>
+    <p class="footer-legal">Not affiliated with or endorsed by <i>FIRST</i>. Match footage belongs to <i>FIRST</i> and the event broadcasters; we only analyse it. Team data here comes from our own pipeline and can be wrong.</p>
+    <p class="footer-fonts">Set in Fira Sans (<a href="/static/fonts/OFL.txt">SIL Open Font License</a>).</p>
+  </div>
+</footer>
+<div class="sr-only" aria-live="polite" id="route-announcer"></div>
+</body>
+</html>

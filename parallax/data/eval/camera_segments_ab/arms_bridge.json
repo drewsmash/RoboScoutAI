@@ -1,0 +1,22 @@
+[
+ {
+  "label": "q41_on_bridge",
+  "video": "/home/nick/AI/frc-vision-scorer/data/test_footage/2026cur_qm41.mp4",
+  "match_key": "2026cur_qm41",
+  "event": "2026cur",
+  "cfg": {
+   "camera_segments": true
+  },
+  "gt": false
+ },
+ {
+  "label": "q8orig_on_bridge",
+  "video": "/home/nick/AI/frc-vision-scorer/web/uploads/video_c9824b4af4e034e64971530878cfe975.mp4",
+  "match_key": "2026cur_qm8",
+  "event": "2026cur",
+  "cfg": {
+   "camera_segments": true
+  },
+  "gt": true
+ }
+]

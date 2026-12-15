@@ -1,0 +1,6 @@
+{
+  "_about": "Robot-matches a person has checked and ruled out of the defense metric (defense_types): {match_key: {team: reason}}. The robot is never a defender in that match and the match does not count for it. Read at compute time; restart the server after editing (results are cached).",
+  "2026cur_qm98": {
+    "11304": "drove to one spot and died there about 20 s into teleop (Nick, 2026-12-10)"
+  }
+}

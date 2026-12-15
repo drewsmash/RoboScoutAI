@@ -1833,6 +1833,31 @@ function renderMatchLibrary() {
     .join("");
 }
 
+function renderParallaxStatus() {
+  const el = $("parallax-status");
+  if (!el) return;
+  fetch("/api/parallax/status")
+    .then((r) => r.json())
+    .then((s) => {
+      if (!s.available) {
+        el.textContent = "Parallax tree not found in this checkout.";
+        return;
+      }
+      const env = s.env || {};
+      const keys = [
+        env.tba ? "TBA" : null,
+        env.hf ? "HF" : null,
+        env.jev ? "Jev" : null,
+      ].filter(Boolean);
+      el.textContent = `${s.running ? "Running" : "Stopped"} · weights ${s.weights_ready}/${s.weights_total} · keys ${keys.length ? keys.join(", ") : "none set"} · pin ${(s.upstream_sha || "").slice(0, 10) || "n/a"}`;
+      const open = $("parallax-open");
+      if (open && s.ui_url) open.href = s.ui_url;
+    })
+    .catch(() => {
+      el.textContent = "Could not read Parallax status.";
+    });
+}
+
 function renderSettingsPanel() {
   const depth = $("settings-depth");
   const depsEl = $("settings-deps");
@@ -1842,6 +1867,7 @@ function renderSettingsPanel() {
     if (depsEl) depsEl.textContent = "Checking installed packages…";
     const scoutEl = $("settings-scout-model");
     if (scoutEl) scoutEl.textContent = "Local scout model: checking…";
+  renderParallaxStatus();
   Promise.all([
     fetch("/api/trackers").then((r) => r.json()).catch(() => ({})),
     fetch("/api/health").then((r) => r.json()).catch(() => ({})),
@@ -1992,6 +2018,24 @@ function initShell() {
   });
   $("settings-save")?.addEventListener("click", () => persistSettings());
   $("home-open-settings")?.addEventListener("click", () => navigate("settings"));
+  $("parallax-start")?.addEventListener("click", async () => {
+    const el = $("parallax-status");
+    if (el) el.textContent = "Starting Parallax…";
+    try {
+      const res = await fetch("/api/parallax/start", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
+      if (el) el.textContent = data.reachable ? `Running at ${data.ui_url}` : `Started (pid ${data.pid}). Open UI when ready.`;
+      const open = $("parallax-open");
+      if (open && data.ui_url) open.href = data.ui_url;
+    } catch (err) {
+      if (el) el.textContent = `Start failed: ${err.message || err}`;
+    }
+  });
+  $("parallax-stop")?.addEventListener("click", async () => {
+    await fetch("/api/parallax/stop", { method: "POST" }).catch(() => null);
+    renderParallaxStatus();
+  });
   $("settings-clear-book")?.addEventListener("click", () => {
     if (!window.confirm("Clear scout book and exclusions?")) return;
     saveBook({ matches: [], cards: [], play_by_play: [] });

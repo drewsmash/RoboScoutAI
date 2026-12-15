@@ -1,0 +1,9 @@
+{
+  "frame_size": [1920, 1080],
+  "_notes": "Measured from data/test_footage/qual1_first_champs_2026.mp4 via scripts/measure_composite_layout.py. main = top overhead (0..723 = OVERHEAD_CROP_RATIO*1080, unchanged from single-cam inference). Corner cameras occupy the bottom row below the perimeter-wall seam at y=703, split left/right at x=960. Overlay masks REMOVED (2026-05-29): the lower-third banner's size/position varies per event (e.g. qual1 First Champs vs Hopper Division), so a single edge-fitted rect over-/under-masks on other footage. Static-banner false detections are instead handled at the general layers that DO generalize across events — the image_to_field projection + on-field filter drop off-field banner detections, and field-coordinate static zones block static-structure seeding. (Prior qual1-fitted rects, for reference: corner_left [510,279,450,98], corner_right [0,279,448,98].) masks are (x,y,w,h) in each camera's CROP-LOCAL pixels.",
+  "cameras": {
+    "main":         { "crop": [0, 0, 1920, 723],   "masks": [] },
+    "corner_left":  { "crop": [0, 703, 960, 377],  "masks": [] },
+    "corner_right": { "crop": [960, 703, 960, 377], "masks": [] }
+  }
+}

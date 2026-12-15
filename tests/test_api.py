@@ -14,6 +14,21 @@ def test_health():
     body = res.json()
     assert body["status"] == "ok"
     assert "version" in body
+    assert body["parallax"]["available"] is True
+
+
+def test_parallax_status_and_new_season():
+    res = client.get("/api/parallax/status")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["available"] is True
+    assert body["license"] == "AGPL-3.0-only"
+    season = client.get("/api/game/new-season", params={"year": 2027})
+    assert season.status_code == 200
+    plan = season.json()
+    assert plan["year"] == 2027
+    assert plan["template_exists"] is True
+    assert "parallax" in plan
 
 
 def test_version_endpoint():

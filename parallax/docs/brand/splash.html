@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- README banner. Same x-ray frame and crop as the blog splash
+     (docs/blog/diagrams/splash.html), title swapped for the Parallax wordmark.
+     Render at 2x: google-chrome --headless=new --hide-scrollbars
+       --force-device-scale-factor=2 --window-size=1000,250
+       --screenshot=docs/brand/splash.png file://$PWD/docs/brand/splash.html -->
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1000px; height: 250px; overflow: hidden; background: #05070d; }
+.frame { position: absolute; inset: 0; overflow: hidden; }
+.frame img { position: absolute; width: 1270px; left: -130px; top: -172px; filter: saturate(1.15) contrast(1.05); }
+.shade { position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, rgba(5,8,16,.95) 0%, rgba(5,8,16,.86) 34%, rgba(5,8,16,.35) 56%, rgba(5,8,16,0) 70%),
+    linear-gradient(180deg, rgba(0,0,0,.35) 0%, rgba(0,0,0,0) 25%, rgba(0,0,0,0) 75%, rgba(0,0,0,.45) 100%); }
+.title { position: absolute; left: 40px; top: 50%; transform: translateY(-50%); }
+.title img { display: block; height: 78px; }
+.title p { margin: 14px 0 0 3px; font: 600 17px/1 "Fira Sans Condensed", "Fira Sans", sans-serif;
+  letter-spacing: .2em; text-transform: uppercase; color: #a0a8c0; }
+.title p b { color: #e8eaf0; font-weight: 800; }
+</style></head>
+<body>
+<div class="frame"><img src="../blog/diagrams/assets/xray_qm10_t80.png" alt=""></div>
+<div class="shade"></div>
+<div class="title">
+  <img src="stereo/parallax-wordmark-dark.svg" alt="Parallax">
+  <p><b>Team 2102</b> · vision scouting</p>
+</div>
+</body></html>
