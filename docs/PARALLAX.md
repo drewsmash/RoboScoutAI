@@ -1,10 +1,12 @@
-# Parallax inside RoboScoutAI
+# RoboScout Vision (Parallax engine)
 
-This checkout vendors [Paradox2102/frc-vision-scorer](https://github.com/Paradox2102/frc-vision-scorer) (**Parallax**, Team 2102) under `parallax/`.
+Product name: **RoboScout Vision**. Upstream engine: [Paradox2102/frc-vision-scorer](https://github.com/Paradox2102/frc-vision-scorer) (**Parallax**, Team 2102), vendored under `parallax/` and restyled to RoboScoutAI.
 
 Pinned upstream: see `parallax/UPSTREAM_SHA.txt`.
 
-License: **AGPL-3.0-only** (see `parallax/LICENSE` and `NOTICE`). If you modify Parallax and run it as a network service, you must offer the complete corresponding source under AGPL.
+License: **AGPL-3.0-only** (see `parallax/LICENSE` and `NOTICE`). If you modify the engine and run it as a network service, you must offer the complete corresponding source under AGPL.
+
+Docker (preferred for your setup): [`docs/DOCKER.md`](DOCKER.md) — set free `ROBOSCOUT_PORT` / `PARALLAX_PORT` in `.env.docker`.
 
 ## What you get
 
@@ -43,13 +45,20 @@ API from RoboScoutAI:
 - `GET /api/parallax/seasons`
 - `GET /api/game/new-season?year=2027`
 
-## Make it ours
+## Make it ours (done / next)
 
-1. **Brand** — `ramscout/brand.py`, `web/` copy and tokens; keep Parallax’s own brand under `parallax/web/static/brand/` or replace with yours (AGPL still applies to code).
-2. **Keys & cost** — Prefer local FRC Judge / digit student over hosted Jev where you can; keep TBA read-only.
-3. **Scout outputs** — Map Parallax JSON (`web/scouting/export.py`) into your Scoutbook / Sheets / pick-list formats already in `ramscout/`.
-4. **Ground truth** — Use `parallax/scripts/gt_annotator_server.py` + `score_ground_truth.py` before changing tracker defaults.
-5. **Hosted service** — AGPL source offer + do not ship secrets in images; swarm CLI keeps cloud API keys on the home machine.
+Done in this repo:
+
+1. **Brand** — Vision UI uses RoboScout wordmark, cyan tokens, Sora/IBM Plex; AGPL credit footer kept.
+2. **Local reader default** — Docker `TEAM_READER=local`; Jev/HF optional.
+3. **Scoutbook bridge** — `POST /api/parallax/import` merges Vision envelopes into Scoutbook / Sheets.
+4. **Docker ports** — you supply free ports via `.env.docker` (see `docs/DOCKER.md`).
+
+Still on you when ready:
+
+5. **Ground truth** — Hand-track a few district matches with `parallax/scripts/gt_annotator_server.py` before changing tracker defaults.
+6. **Metric tuning** — Correlate defense/cycles against your human scout sheets.
+7. **Hosted service** — AGPL source offer; don’t bake secrets into images.
 
 ## Improve it
 

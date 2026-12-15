@@ -13,12 +13,14 @@ Paste a recorded FRC match VOD (not a live stream). RoboScoutAI:
 
 Action counts are **heuristics**. Confirm anything you put on a pick list.
 
-## Parallax (full vision scorer)
+## RoboScout Vision (full vision scorer)
 
-This repo also vendors Team 2102’s **[Parallax](https://github.com/Paradox2102/frc-vision-scorer)** under `parallax/` (AGPL-3.0): multi-camera field-meter tracking, bumper identity, event-wide scouting, and a Kickoff runbook for new seasons.
+Multi-camera field tracking is branded **RoboScout Vision**, powered by Team 2102’s **[Parallax](https://github.com/Paradox2102/frc-vision-scorer)** under `parallax/` (AGPL-3.0).
 
-- Docs: [`docs/PARALLAX.md`](docs/PARALLAX.md) — how to run it, make it yours, improve it, and stand up 2027+
-- Settings → **Parallax engine**, or `POST /api/parallax/start` → http://127.0.0.1:8004/
+- Docs: [`docs/PARALLAX.md`](docs/PARALLAX.md) · Docker: [`docs/DOCKER.md`](docs/DOCKER.md)
+- Docker (recommended): `cp .env.docker.example .env.docker` → set **your free ports** → `docker compose --env-file .env.docker up --build`
+- Settings → **RoboScout Vision**, or `POST /api/parallax/start`
+- Import Vision scouting JSON into Scoutbook: `POST /api/parallax/import`
 - New year checklist: `GET /api/game/new-season?year=2027`
 - Weights: `python scripts/fetch_parallax_weights.py` (after `pip install -r requirements-parallax.txt`)
 

@@ -5,6 +5,7 @@ dist/
 *.egg-info/
 *.engine
 .env
+.env.docker
 *.mkv
 *.mov
 *.mp4

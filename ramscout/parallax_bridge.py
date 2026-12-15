@@ -25,6 +25,18 @@ DEFAULT_PORT = int(os.environ.get("FRC_PORT") or os.environ.get("PARALLAX_PORT")
 PID_FILE = Path(os.environ.get("PARALLAX_PID_FILE") or "/tmp/roboscout-parallax.pid")
 LOG_FILE = Path(os.environ.get("PARALLAX_LOG_FILE") or "/tmp/roboscout-parallax.log")
 
+
+def public_base_url(port: int | None = None) -> str:
+    """URL browsers should open (Docker sets PARALLAX_PUBLIC_URL)."""
+    explicit = (os.environ.get("PARALLAX_PUBLIC_URL") or "").strip().rstrip("/")
+    if explicit:
+        return explicit
+    internal = (os.environ.get("PARALLAX_URL") or "").strip().rstrip("/")
+    # Prefer localhost for browser links even when the app talks to a Docker service name.
+    if internal and "://vision:" not in internal and "://parallax:" not in internal:
+        return internal
+    return f"http://127.0.0.1:{int(port or DEFAULT_PORT)}"
+
 # Weights the live pipeline expects (mirrors Parallax README + HF cards).
 ESSENTIAL_WEIGHTS: list[dict[str, str]] = [
     {
@@ -150,29 +162,46 @@ def status(port: int | None = None) -> dict[str, Any]:
     pid = _read_pid()
     weights = weights_status()
     ready_n = sum(1 for w in weights if w["ready"])
+    base = public_base_url(port)
+    from ramscout.brand import VISION_ENGINE, VISION_NAME
+
     return {
         "available": available(),
+        "name": VISION_NAME,
+        "engine": VISION_ENGINE,
         "root": str(PARALLAX_ROOT),
         "upstream_sha": upstream_pin(),
         "license": "AGPL-3.0-only",
         "port": port,
         "pid": pid,
-        "running": pid is not None,
-        "reachable": _http_ok(port) if pid else False,
-        "ui_url": f"http://127.0.0.1:{port}/",
-        "calibrate_url": f"http://127.0.0.1:{port}/calibrate",
-        "scouting_url": f"http://127.0.0.1:{port}/scouting",
+        "running": pid is not None or _docker_reachable(),
+        "reachable": _http_ok(port) or _docker_reachable(),
+        "ui_url": f"{base}/",
+        "calibrate_url": f"{base}/calibrate",
+        "scouting_url": f"{base}/scouting",
         "weights_ready": ready_n,
         "weights_total": len(weights),
         "weights": weights,
         "env": env_status(),
         "notes": [
-            "Parallax is Team 2102's vision scouting stack, vendored under parallax/.",
-            "GPU (24 GB class) recommended; CPU-only falls back to Kalman tracking.",
-            "Set TBA_API_KEY, HF_TOKEN, and JEV_TYPESAFE_API_TOKEN in parallax/.env.",
+            f"{VISION_NAME} is RoboScoutAI's multi-camera engine (upstream {VISION_ENGINE}, AGPL).",
+            "Docker: set ROBOSCOUT_PORT / PARALLAX_PORT in .env.docker, then docker compose up.",
+            "Default TEAM_READER=local; add Jev/HF keys only when you want hosted identity.",
             "Detection / location / identity carry across seasons; scoring metrics are per-game.",
         ],
     }
+
+
+def _docker_reachable() -> bool:
+    """When RoboScout runs in Compose, Parallax may be another service (no local PID)."""
+    url = (os.environ.get("PARALLAX_URL") or "").strip().rstrip("/")
+    if not url:
+        return False
+    try:
+        with urlopen(f"{url}/", timeout=1.5) as resp:
+            return 200 <= getattr(resp, "status", 200) < 500
+    except (URLError, OSError, TimeoutError):
+        return False
 
 
 def _load_dotenv() -> None:

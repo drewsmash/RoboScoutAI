@@ -23,12 +23,34 @@ def test_parallax_status_and_new_season():
     body = res.json()
     assert body["available"] is True
     assert body["license"] == "AGPL-3.0-only"
+    assert body["name"] == "RoboScout Vision"
     season = client.get("/api/game/new-season", params={"year": 2027})
     assert season.status_code == 200
     plan = season.json()
     assert plan["year"] == 2027
     assert plan["template_exists"] is True
     assert "parallax" in plan
+
+
+def test_vision_import_into_scoutbook(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROBOSCOUT_DATA", str(tmp_path))
+    monkeypatch.setenv("RAMSCOUT_DATA", str(tmp_path))
+    res = client.post(
+        "/api/parallax/import",
+        json={
+            "replace_event": True,
+            "payload": {
+                "schema": "frc-vision-scorer.scouting",
+                "event_key": "2026api",
+                "metric": "defense",
+                "teams": {"9999": {"team_number": 9999, "defense_s": 3}},
+            },
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["ok"] is True
+    assert body["cards_added"] == 1
 
 
 def test_version_endpoint():

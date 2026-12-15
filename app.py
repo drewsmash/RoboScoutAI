@@ -282,6 +282,27 @@ def parallax_seasons() -> dict:
     return {"seasons": parallax_bridge.seasons_summary(), "checklist": parallax_bridge.new_game_checklist()}
 
 
+class VisionImportRequest(BaseModel):
+    """Parallax metric envelope or whole-event scouting export."""
+
+    payload: dict = Field(default_factory=dict)
+    replace_event: bool = False
+
+
+@app.post("/api/parallax/import")
+def parallax_import(body: VisionImportRequest) -> dict:
+    """Merge RoboScout Vision / Parallax scouting JSON into the Scoutbook."""
+    from ramscout.parallax_import import import_vision_payload
+
+    payload = body.payload or {}
+    if not payload:
+        raise HTTPException(status_code=400, detail="payload required")
+    try:
+        return import_vision_payload(payload, replace_event=body.replace_event)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.get("/api/trackers")
 def trackers() -> dict:
     """List tracking modes and which strategies are available on this machine."""

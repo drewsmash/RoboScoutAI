@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Parallax</title>
+    <title>RoboScout Vision</title>
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
@@ -33,11 +33,14 @@
                               background: rgba(239, 68, 68, 0.12); }
         @keyframes calibChipPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
     </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
 <body data-mode="standard">
     <div class="container">
         <header>
-            <h1><img class="brand-wordmark" src="/static/brand/wordmark-header.svg" alt="Parallax"></h1>
+            <h1><img class="brand-wordmark" src="/static/brand/wordmark-header.svg" alt="RoboScout Vision"></h1>
             <button type="button" class="job-pill" id="jobPill" style="display:none;"></button>
             <nav id="mainNav">
                 <button class="nav-btn active" data-view="scorer">Scorer</button>
@@ -606,5 +609,8 @@
     </div>
 
     <script src="/static/app.js?v=20260707b"></script>
+
+        <p class="agpl-credit">RoboScout Vision · vision engine based on <a href="https://github.com/Paradox2102/frc-vision-scorer" target="_blank" rel="noopener">Parallax</a> by FRC 2102 (AGPL-3.0). Source in <code>parallax/</code>.</p>
+
 </body>
 </html>

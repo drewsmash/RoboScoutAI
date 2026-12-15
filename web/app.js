@@ -1840,7 +1840,7 @@ function renderParallaxStatus() {
     .then((r) => r.json())
     .then((s) => {
       if (!s.available) {
-        el.textContent = "Parallax tree not found in this checkout.";
+        el.textContent = "Vision engine (parallax/) not found in this checkout.";
         return;
       }
       const env = s.env || {};
@@ -1849,12 +1849,13 @@ function renderParallaxStatus() {
         env.hf ? "HF" : null,
         env.jev ? "Jev" : null,
       ].filter(Boolean);
-      el.textContent = `${s.running ? "Running" : "Stopped"} · weights ${s.weights_ready}/${s.weights_total} · keys ${keys.length ? keys.join(", ") : "none set"} · pin ${(s.upstream_sha || "").slice(0, 10) || "n/a"}`;
+      const name = s.name || "RoboScout Vision";
+      el.textContent = `${name}: ${s.running || s.reachable ? "up" : "stopped"} · weights ${s.weights_ready}/${s.weights_total} · keys ${keys.length ? keys.join(", ") : "local reader"} · ${(s.upstream_sha || "").slice(0, 10) || "n/a"}`;
       const open = $("parallax-open");
       if (open && s.ui_url) open.href = s.ui_url;
     })
     .catch(() => {
-      el.textContent = "Could not read Parallax status.";
+      el.textContent = "Could not read Vision status.";
     });
 }
 
@@ -2020,12 +2021,12 @@ function initShell() {
   $("home-open-settings")?.addEventListener("click", () => navigate("settings"));
   $("parallax-start")?.addEventListener("click", async () => {
     const el = $("parallax-status");
-    if (el) el.textContent = "Starting Parallax…";
+    if (el) el.textContent = "Starting RoboScout Vision…";
     try {
       const res = await fetch("/api/parallax/start", { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
-      if (el) el.textContent = data.reachable ? `Running at ${data.ui_url}` : `Started (pid ${data.pid}). Open UI when ready.`;
+      if (el) el.textContent = data.reachable ? `Vision up at ${data.ui_url}` : `Started (pid ${data.pid}). Open UI when ready — or use Docker Compose.`;
       const open = $("parallax-open");
       if (open && data.ui_url) open.href = data.ui_url;
     } catch (err) {

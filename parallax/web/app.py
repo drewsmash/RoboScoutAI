@@ -1509,7 +1509,7 @@ HUB_DISTANCE_MED_CONF = 300   # px
 from dotenv import load_dotenv
 load_dotenv(os.path.join(os.path.dirname(__file__), '..', '.env'))
 
-app = FastAPI(title="Parallax")
+app = FastAPI(title="RoboScout Vision", description="RoboScoutAI multi-camera vision engine (Parallax / AGPL-3.0)")
 
 # Global state for inference jobs
 jobs: Dict[str, "InferenceJob"] = {}
@@ -8854,7 +8854,7 @@ class InferenceJob:
             self._log_file = open(self._log_path, "w", encoding="utf-8")
             _active_job_logs.append(self._log_file)
             self._log_file.write(
-                "=== Parallax — match analysis log ===\n"
+                "=== RoboScout Vision — match analysis log ===\n"
                 f"job_id:       {self.job_id}\n"
                 f"video:        {self.video_path}\n"
                 f"match_teams:  blue={self.match_blue_teams} red={self.match_red_teams}\n"

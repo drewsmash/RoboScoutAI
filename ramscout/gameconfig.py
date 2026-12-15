@@ -96,11 +96,11 @@ def new_season_plan(year: int = 2027) -> dict[str, Any]:
         "parallax": new_game_checklist(year),
         "parallax_field_layouts": seasons_summary(),
         "own_it": [
-            "Rebrand UI copy / colors under web/ and ramscout/brand.py",
-            "Swap Jev for local FRC Judge or your own digit reader to cut API cost",
-            "Add team-specific scout sheets export (Google Sheets / Scoutbook)",
-            "Tune defense / cycle metrics against your human scout ground truth",
-            "Keep AGPL source offer for any hosted Parallax modifications",
+            "Done: RoboScout Vision brand + cyan tokens on the parallax/ UI",
+            "Done: TEAM_READER=local by default in Docker; Jev optional",
+            "Done: POST /api/parallax/import → Scoutbook / Sheets",
+            "Done: Docker Compose with ROBOSCOUT_PORT / PARALLAX_PORT from .env.docker",
+            "Next: hand-track district matches; tune metrics vs human sheets; AGPL source offer if hosted",
         ],
         "improve": [
             "Per-robot scoring once the new game manual is out (Parallax gap)",

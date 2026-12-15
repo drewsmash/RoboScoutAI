@@ -146,6 +146,9 @@
   details.section-details[open] > summary { border-bottom:1px solid #2a3550; margin-bottom:12px; }
   details.section-details > .details-body { padding:0 14px 6px; }
 </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
 <body>
 
@@ -2906,5 +2909,8 @@ async function correctManually(cam){
 function setStatus(msg,cls){ const el=document.getElementById('statusLine');
   el.textContent=msg; el.className=cls||'rms-info'; }
 </script>
+
+        <p class="agpl-credit">RoboScout Vision · vision engine based on <a href="https://github.com/Paradox2102/frc-vision-scorer" target="_blank" rel="noopener">Parallax</a> by FRC 2102 (AGPL-3.0). Source in <code>parallax/</code>.</p>
+
 </body>
 </html>

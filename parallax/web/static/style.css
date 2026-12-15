@@ -1,52 +1,52 @@
-/* Parallax */
+/* RoboScout Vision (Parallax engine, AGPL) — tokens aligned with RoboScoutAI */
 
 :root {
-    /* shadcn-style token names resolving to the app's original blue-grey
-       palette: modern component styling (fields, switches, focus rings)
-       with the old color identity. */
-    --background: #0a0e1a;
-    --foreground: #e8eaf0;
-    --card: #131825;
-    --card-foreground: #e8eaf0;
-    --popover: #131825;
-    --primary: #3b82f6;
-    --primary-foreground: #ffffff;
-    --secondary: #1a2035;
-    --secondary-foreground: #e8eaf0;
-    --muted: #1a2035;
-    --muted-foreground: #a0a8c0;
-    --accent: #1f2740;
-    --accent-foreground: #e8eaf0;
-    --destructive: #dc2626;
+    --background: #0b0d10;
+    --foreground: #eef1f6;
+    --card: #171b22;
+    --card-foreground: #eef1f6;
+    --popover: #171b22;
+    --primary: #22d3ee;
+    --primary-foreground: #042f2e;
+    --secondary: #1e2430;
+    --secondary-foreground: #eef1f6;
+    --muted: #1e2430;
+    --muted-foreground: #9aa3b5;
+    --accent: #272e3c;
+    --accent-foreground: #eef1f6;
+    --destructive: #f87171;
     --destructive-foreground: #ffffff;
-    --border: #2a3550;
-    --input: #2f3b5c;
-    --ring: #3b82f6;
-    --radius: 0.5rem;
+    --border: rgba(255, 255, 255, 0.08);
+    --input: #272e3c;
+    --ring: #22d3ee;
+    --radius: 0.65rem;
 
     /* Legacy names used throughout this stylesheet. */
     --bg-primary: var(--background);
     --bg-secondary: var(--card);
-    --bg-tertiary: #1a2035;
+    --bg-tertiary: #1e2430;
     --text-primary: var(--foreground);
     --text-secondary: var(--muted-foreground);
     --border-color: var(--border);
-    --blue-alliance: #3b82f6;
-    --blue-bg: rgba(59, 130, 246, 0.08);
-    --blue-border: rgba(59, 130, 246, 0.4);
-    --red-alliance: #ef4444;
-    --red-bg: rgba(239, 68, 68, 0.08);
-    --red-border: rgba(239, 68, 68, 0.4);
-    --green: #22c55e;
-    --yellow: #f59e0b;
+    --blue-alliance: #5b9cff;
+    --blue-bg: rgba(91, 156, 255, 0.16);
+    --blue-border: rgba(91, 156, 255, 0.4);
+    --red-alliance: #ff6b6b;
+    --red-bg: rgba(255, 107, 107, 0.16);
+    --red-border: rgba(255, 107, 107, 0.4);
+    --green: #34d399;
+    --yellow: #fbbf24;
     --orange: #f97316;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background: var(--background);
+    font-family: "IBM Plex Sans", "Sora", system-ui, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(34, 211, 238, 0.08), transparent 55%),
+      radial-gradient(900px 500px at 90% 0%, rgba(91, 156, 255, 0.06), transparent 50%),
+      var(--background);
     color: var(--foreground);
     line-height: 1.5;
     min-height: 100vh;
@@ -54,14 +54,14 @@ body {
     -moz-osx-font-smoothing: grayscale;
 }
 
-/* shadcn focus ring on every interactive element */
+/* Focus ring on every interactive element */
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
     outline: none;
     border-color: var(--ring);
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.28);
 }
 
 .container {
@@ -91,12 +91,22 @@ header h1 {
     line-height: 1;
 }
 
-/* Parallax wordmark (web/static/brand/, made by scripts/make_brand.py) */
+/* RoboScout Vision wordmark */
 header h1 .brand-wordmark {
     display: block;
-    height: 22px;
+    height: 26px;
     width: auto;
 }
+
+.agpl-credit {
+    margin-top: auto;
+    padding: 0.75rem 0.5rem 0.25rem;
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+    text-align: center;
+    border-top: 1px solid var(--border-color);
+}
+.agpl-credit a { color: var(--primary); }
 
 nav {
     display: flex;
