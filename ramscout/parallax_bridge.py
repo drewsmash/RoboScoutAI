@@ -2,7 +2,7 @@
 
 Parallax lives under ``parallax/`` (AGPL-3.0). RoboScoutAI can report its
 status, fetch model weights, and start / stop the Parallax web app as a
-sibling process on ``FRC_PORT`` (default 8004).
+sibling process on ``FRC_PORT`` / ``PARALLAX_PORT`` (default 8100).
 """
 
 from __future__ import annotations

@@ -35,7 +35,7 @@ python scripts/fetch_parallax_weights.py
 
 # 3) Python env (GPU recipe — see parallax/README.md)
 #    or: start from RoboScoutAI Settings → Parallax engine → Start
-#    UI: http://127.0.0.1:8004/
+#    UI: http://127.0.0.1:8100/
 ```
 
 API from RoboScoutAI:
@@ -49,7 +49,7 @@ API from RoboScoutAI:
 
 Done in this repo:
 
-1. **Brand** — Vision UI uses RoboScout wordmark, cyan tokens, Sora/IBM Plex; AGPL credit footer kept.
+1. **Brand** — Vision UI uses RoboScout wordmark + Liquid Glass (Syne / DM Sans, lime accents); AGPL credit footer kept.
 2. **Local reader default** — Docker `TEAM_READER=local`; Jev/HF optional.
 3. **Scoutbook bridge** — `POST /api/parallax/import` merges Vision envelopes into Scoutbook / Sheets.
 4. **Docker ports** — you supply free ports via `.env.docker` (see `docs/DOCKER.md`).

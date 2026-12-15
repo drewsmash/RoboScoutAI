@@ -227,7 +227,7 @@ pytest -q
 - [`ramscout/games/`](ramscout/games/) — per-year field config
 - [`web/fields/`](web/fields/) — field PNGs
 - [`web/robots/`](web/robots/) — robot icon PNGs
-- [`legacy/frc_live_scout.py`](legacy/frc_live_scout.py) — original PyQt desktop experiment
+- [`parallax/`](parallax/) — RoboScout Vision (vendored [Paradox2102/frc-vision-scorer](https://github.com/Paradox2102/frc-vision-scorer), AGPL)
 
 ## Limits
 

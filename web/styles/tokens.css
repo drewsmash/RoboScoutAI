@@ -65,11 +65,6 @@
   --dur-slow: 420ms;
 
   --mast-h: 68px;
-  --rail-w: 0px;
-  --rail-expanded: 0px;
-  --sidebar-w: 0px;
-  --sidebar-collapsed: 0px;
-  --topbar-h: 0px;
 
   color-scheme: dark;
 }
