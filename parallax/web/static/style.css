@@ -131,8 +131,8 @@ nav {
 
 .nav-btn:hover { color: var(--foreground); }
 .nav-btn.active {
-    background: var(--blue-alliance);
-    color: #fff;
+    background: var(--primary);
+    color: var(--primary-foreground);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
 }
 
@@ -435,14 +435,14 @@ body[data-mode="debug"] .mode-toggle-btn[data-mode="debug"] {
 .btn-primary {
     width: 100%;
     padding: 0.65rem 1rem;
-    background: linear-gradient(135deg, var(--blue-alliance), var(--red-alliance));
+    background: var(--primary);
     border: 1px solid transparent;
     border-radius: calc(var(--radius) - 2px);
-    color: #fff;
+    color: var(--primary-foreground);
     font-size: 0.95rem;
     font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 0 20px rgba(34, 211, 238, 0.12);
     transition: opacity 0.15s;
 }
 
