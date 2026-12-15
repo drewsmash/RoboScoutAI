@@ -264,6 +264,14 @@ def parallax_status() -> dict:
     return parallax_bridge.status()
 
 
+@app.get("/api/gpu/rental")
+def gpu_rental_status() -> dict:
+    """How to rent a cloud GPU (RunPod / vast.ai) — keys stay local; CLI rents."""
+    from ramscout.gpu_rent import status as gpu_status
+
+    return gpu_status()
+
+
 @app.post("/api/parallax/start")
 def parallax_start() -> dict:
     result = parallax_bridge.start()

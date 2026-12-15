@@ -23,6 +23,7 @@ Multi-camera field tracking is branded **RoboScout Vision**, powered by Team 210
 - Import Vision scouting JSON into Scoutbook: `POST /api/parallax/import`
 - New year checklist: `GET /api/game/new-season?year=2027`
 - Weights: `python scripts/fetch_parallax_weights.py` (after `pip install -r requirements-parallax.txt`)
+- Rent a GPU (RunPod / vast.ai): [`docs/GPU_RENTAL.md`](docs/GPU_RENTAL.md) · Settings → **Rent GPU**
 
 ## From source
 

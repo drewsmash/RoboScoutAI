@@ -1833,6 +1833,32 @@ function renderMatchLibrary() {
     .join("");
 }
 
+function renderGpuRentalStatus() {
+  const el = $("gpu-rent-status");
+  const list = $("gpu-rent-providers");
+  if (!el) return;
+  fetch("/api/gpu/rental")
+    .then((r) => r.json())
+    .then((s) => {
+      const providers = s.providers || [];
+      const ready = providers.filter((p) => p.configured).map((p) => p.name);
+      el.textContent = ready.length
+        ? `Keys ready: ${ready.join(", ")}. Rent from a terminal (web UI never charges).`
+        : "No RUNPOD_API / VASTAI_API in parallax/.env yet — add one to rent.";
+      if (list) {
+        list.innerHTML = providers
+          .map(
+            (p) =>
+              `<li><a href="${escapeHtml(p.url)}" target="_blank" rel="noopener">${escapeHtml(p.name)}</a> — ${escapeHtml(p.best_for)} · ${p.configured ? "key set" : "key missing"}</li>`
+          )
+          .join("");
+      }
+    })
+    .catch(() => {
+      el.textContent = "Could not load GPU rental status.";
+    });
+}
+
 function renderParallaxStatus() {
   const el = $("parallax-status");
   if (!el) return;
@@ -1869,6 +1895,7 @@ function renderSettingsPanel() {
     const scoutEl = $("settings-scout-model");
     if (scoutEl) scoutEl.textContent = "Local scout model: checking…";
   renderParallaxStatus();
+  renderGpuRentalStatus();
   Promise.all([
     fetch("/api/trackers").then((r) => r.json()).catch(() => ({})),
     fetch("/api/health").then((r) => r.json()).catch(() => ({})),

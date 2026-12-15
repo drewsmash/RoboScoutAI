@@ -186,6 +186,13 @@
         <button type="button" class="btn tonal small" id="settings-clear-book">Clear scout book</button>
         <p class="tool-meta">Removes saved matches and pick ranks in this browser. Notes stay until you clear them on Teams.</p>
       </article>
+      <article class="tool-block" id="gpu-rent-block">
+        <h3>Rent GPU</h3>
+        <p class="tool-meta">Vision wants ~24&nbsp;GB+ VRAM. Rent from <strong>RunPod</strong> or <strong>vast.ai</strong> — CLI ships the pod; API keys stay on your machine.</p>
+        <p class="tool-meta" id="gpu-rent-status">Checking rental keys…</p>
+        <ul class="tool-meta" id="gpu-rent-providers"></ul>
+        <p class="tool-meta" id="gpu-rent-hint">Docs: <code>docs/GPU_RENTAL.md</code>. From <code>parallax/</code>: <code>alias rp='.venv/bin/python deploy/runpod/runpod_cli.py'</code> then <code>rp gpus</code> / <code>rp vast-offers</code>.</p>
+      </article>
       <article class="tool-block" id="parallax-block">
         <h3>RoboScout Vision</h3>
         <p class="tool-meta">Our multi-camera field engine (Parallax upstream, AGPL) under <code>parallax/</code>. Docker: set free ports in <code>.env.docker</code>, then <code>docker compose up</code>. Prefer local team reader; optional GPU for SAM 3.</p>
