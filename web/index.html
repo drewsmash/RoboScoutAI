@@ -40,6 +40,7 @@
         <button type="button" class="nav-item" data-nav="teams"><span class="nav-ico" aria-hidden="true"></span><span>Teams</span></button>
         <button type="button" class="nav-item" data-nav="compare"><span class="nav-ico" aria-hidden="true"></span><span>Compare</span></button>
         <button type="button" class="nav-item" data-nav="tools"><span class="nav-ico" aria-hidden="true"></span><span>Tools</span></button>
+        <button type="button" class="nav-item" data-nav="vision"><span class="nav-ico" aria-hidden="true"></span><span>Vision</span></button>
         <button type="button" class="nav-item" data-nav="settings"><span class="nav-ico" aria-hidden="true"></span><span>Settings</span></button>
       </nav>
       <div class="sidebar-foot">
@@ -54,6 +55,7 @@
   <header class="topbar topbar-compact">
     <div class="topbar-title" id="topbar-title">Home</div>
     <div class="top-actions">
+      <button type="button" class="btn tonal small" id="cta-vision">Vision</button>
       <button type="button" class="btn primary small" id="cta-analyze">New match</button>
       <span class="chip ghost" id="motion-chip" title="Motion preference">Motion</span>
     </div>
@@ -62,7 +64,27 @@
   <section class="composer view-panel is-active" id="composer" data-view="home">
     <p class="eyebrow">Start here</p>
     <h1>Scout from the broadcast.</h1>
-    <p class="lede">Paste a YouTube VOD or drop a file. RoboScout reads the top overview, maps the field, and builds your pick list.</p>
+    <p class="lede">Paste a YouTube VOD or drop a file for a single match — or open <strong>Vision</strong> for full-event multi-camera tracking.</p>
+
+    <article class="composer-card vision-home-card" id="vision-home-card">
+      <div class="vision-home-copy">
+        <p class="eyebrow">RoboScout Vision</p>
+        <h2>Event-scale field engine</h2>
+        <p class="tool-meta" id="vision-home-status">Checking Vision…</p>
+      </div>
+      <div class="composer-actions tight">
+        <button type="button" class="btn primary" id="vision-home-open">Open Vision</button>
+        <button type="button" class="btn tonal" id="vision-home-start">Start Vision</button>
+      </div>
+      <div class="composer-row vision-import-row">
+        <label class="field grow">
+          <span>Import event into Pick List</span>
+          <input id="vision-event-key" name="vision_event_key" placeholder="2026nhdur" autocomplete="off" />
+        </label>
+        <button type="button" class="btn tonal" id="vision-import-btn">Import from Vision</button>
+      </div>
+      <p class="hint" id="vision-import-status">Load an event in Vision, finish matches, then import the event key here.</p>
+    </article>
 
     <form id="start-form" class="composer-card" autocomplete="off">
       <label class="field grow">
@@ -198,15 +220,42 @@
       </article>
       <article class="tool-block" id="parallax-block">
         <h3>RoboScout Vision</h3>
-        <p class="tool-meta">Our multi-camera field engine (Parallax upstream, AGPL) under <code>parallax/</code>. Docker: set free ports in <code>.env.docker</code>, then <code>docker compose up</code>. Prefer local team reader; optional GPU for SAM 3.</p>
+        <p class="tool-meta">Multi-camera field engine under <code>parallax/</code>. Start it here, open the Vision tab, then import a finished event into Pick List.</p>
         <p class="tool-meta" id="parallax-status">Checking Vision…</p>
         <div class="composer-actions tight">
           <button type="button" class="btn tonal small" id="parallax-start">Start Vision</button>
           <button type="button" class="btn tonal small" id="parallax-stop">Stop</button>
-          <a class="btn tonal small" id="parallax-open" href="http://127.0.0.1:8100/" target="_blank" rel="noopener">Open Vision UI</a>
+          <button type="button" class="btn tonal small" id="parallax-open-tab">Open in studio</button>
+          <a class="btn tonal small" id="parallax-open" href="http://127.0.0.1:8100/" target="_blank" rel="noopener">Open in new tab</a>
+          <a class="btn tonal small" id="parallax-scouting" href="http://127.0.0.1:8100/scouting" target="_blank" rel="noopener">Scouting</a>
+          <a class="btn tonal small" id="parallax-calibrate" href="http://127.0.0.1:8100/calibrate" target="_blank" rel="noopener">Calibrate</a>
         </div>
-        <p class="tool-meta" id="parallax-season-hint">Import scouting JSON into Scoutbook via <code>POST /api/parallax/import</code>. New year checklist: <code>docs/PARALLAX.md</code> · Docker: <code>docs/DOCKER.md</code>.</p>
+        <div class="composer-row vision-import-row">
+          <label class="field grow">
+            <span>Event key</span>
+            <input id="settings-vision-event-key" placeholder="2026nhdur" autocomplete="off" />
+          </label>
+          <button type="button" class="btn tonal small" id="settings-vision-import">Import to Pick List</button>
+        </div>
+        <p class="tool-meta" id="parallax-season-hint">New year checklist: <code>docs/PARALLAX.md</code> · Docker: <code>docs/DOCKER.md</code>.</p>
       </article>
+    </div>
+  </section>
+
+  <section class="view-panel vision-view" id="vision-view" data-view="vision" hidden>
+    <header class="section-head studio-head">
+      <div>
+        <p class="eyebrow">RoboScout Vision</p>
+        <h2>Event tracker</h2>
+      </div>
+      <div class="studio-actions">
+        <span class="chip ghost" id="vision-frame-status">Connecting…</span>
+        <a class="btn tonal small" id="vision-external" href="http://127.0.0.1:8100/" target="_blank" rel="noopener">New tab</a>
+        <button type="button" class="btn tonal small" id="vision-reload">Reload</button>
+      </div>
+    </header>
+    <div class="vision-frame-shell">
+      <iframe id="vision-frame" title="RoboScout Vision" referrerpolicy="no-referrer-when-downgrade"></iframe>
     </div>
   </section>
 

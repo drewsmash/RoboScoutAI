@@ -1786,6 +1786,7 @@ const VIEW_TITLES = {
   compare: "Compare",
   picklist: "Pick List",
   tools: "Tools",
+  vision: "Vision",
   settings: "Settings",
 };
 
@@ -1805,6 +1806,10 @@ function navigate(view) {
   if (next === "matches") renderMatchLibrary();
   if (next === "teams") renderTeamPage();
   if (next === "settings") renderSettingsPanel();
+  if (next === "vision") {
+    renderParallaxStatus().then(() => mountVisionFrame());
+  }
+  if (next === "home") renderParallaxStatus();
   if (next === "picklist" || next === "compare") refreshPicklist();
   if (next === "studio" && state.job) syncLiveTracking(state.job);
 }
@@ -1884,30 +1889,128 @@ function renderGpuRentalStatus() {
     });
 }
 
+let visionStatusCache = null;
+
+function applyVisionLinks(s) {
+  const ui = s?.ui_url || "http://127.0.0.1:8100/";
+  const scout = s?.scouting_url || `${ui.replace(/\/?$/, "")}/scouting`;
+  const calib = s?.calibrate_url || `${ui.replace(/\/?$/, "")}/calibrate`;
+  ["parallax-open", "vision-external"].forEach((id) => {
+    const el = $(id);
+    if (el) el.href = ui;
+  });
+  const scouting = $("parallax-scouting");
+  if (scouting) scouting.href = scout;
+  const calibrate = $("parallax-calibrate");
+  if (calibrate) calibrate.href = calib;
+  return ui;
+}
+
+function visionStatusLine(s) {
+  if (!s) return "Could not read Vision status.";
+  if (!s.available && !s.reachable) {
+    return "Vision engine (parallax/) not found — use Docker Compose or clone with parallax/.";
+  }
+  const env = s.env || {};
+  const keys = [env.tba ? "TBA" : null, env.hf ? "HF" : null, env.jev ? "Jev" : null].filter(Boolean);
+  const name = s.name || "RoboScout Vision";
+  const up = s.running || s.reachable;
+  return `${name}: ${up ? "up" : "stopped"} · weights ${s.weights_ready ?? "?"}/${s.weights_total ?? "?"} · keys ${keys.length ? keys.join(", ") : "local reader"} · ${(s.upstream_sha || "").slice(0, 10) || "n/a"}`;
+}
+
 function renderParallaxStatus() {
-  const el = $("parallax-status");
-  if (!el) return;
-  fetch("/api/parallax/status")
+  const targets = ["parallax-status", "vision-home-status", "vision-frame-status"].map($).filter(Boolean);
+  if (!targets.length) return Promise.resolve(null);
+  return fetch("/api/parallax/status")
     .then((r) => r.json())
     .then((s) => {
-      if (!s.available) {
-        el.textContent = "Vision engine (parallax/) not found in this checkout.";
-        return;
-      }
-      const env = s.env || {};
-      const keys = [
-        env.tba ? "TBA" : null,
-        env.hf ? "HF" : null,
-        env.jev ? "Jev" : null,
-      ].filter(Boolean);
-      const name = s.name || "RoboScout Vision";
-      el.textContent = `${name}: ${s.running || s.reachable ? "up" : "stopped"} · weights ${s.weights_ready}/${s.weights_total} · keys ${keys.length ? keys.join(", ") : "local reader"} · ${(s.upstream_sha || "").slice(0, 10) || "n/a"}`;
-      const open = $("parallax-open");
-      if (open && s.ui_url) open.href = s.ui_url;
+      visionStatusCache = s;
+      const line = visionStatusLine(s);
+      targets.forEach((el) => {
+        el.textContent = line;
+      });
+      applyVisionLinks(s);
+      return s;
     })
     .catch(() => {
-      el.textContent = "Could not read Vision status.";
+      targets.forEach((el) => {
+        el.textContent = "Could not read Vision status.";
+      });
+      return null;
     });
+}
+
+function mountVisionFrame(force = false) {
+  const frame = $("vision-frame");
+  if (!frame) return;
+  const ui = applyVisionLinks(visionStatusCache) || "http://127.0.0.1:8100/";
+  if (force || frame.dataset.src !== ui) {
+    frame.dataset.src = ui;
+    frame.src = ui;
+  }
+  const chip = $("vision-frame-status");
+  if (chip) chip.textContent = visionStatusCache?.reachable || visionStatusCache?.running ? "Live" : "Opening…";
+}
+
+async function startVisionEngine() {
+  const res = await fetch("/api/parallax/start", { method: "POST" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
+  visionStatusCache = data;
+  applyVisionLinks(data);
+  return data;
+}
+
+function applyScoutBookPayload(book) {
+  if (!book) return;
+  saveBook({
+    matches: book.matches || [],
+    cards: book.cards || [],
+    play_by_play: book.play_by_play || [],
+  });
+  if (book.notes) saveJson(NOTES_KEY, book.notes);
+  if (book.watchlist) saveJson(WATCH_KEY, book.watchlist);
+  refreshPicklist();
+  renderTeamPage();
+  renderMatchLibrary();
+}
+
+async function syncScoutBookFromServer() {
+  try {
+    const res = await fetch("/api/scoutbook");
+    if (!res.ok) return;
+    const data = await res.json();
+    applyScoutBookPayload(data);
+  } catch (_err) {
+    /* auth off / empty book */
+  }
+}
+
+async function importVisionEvent(eventKey, statusEl) {
+  const key = String(eventKey || "").trim();
+  const el = statusEl || $("vision-import-status");
+  if (!key) {
+    if (el) el.textContent = "Enter an event key (for example 2026nhdur).";
+    return;
+  }
+  if (el) el.textContent = `Importing ${key} from Vision…`;
+  try {
+    const res = await fetch("/api/parallax/import-event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event_key: key, replace_event: true }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
+    if (data.scoutbook) applyScoutBookPayload(data.scoutbook);
+    else await syncScoutBookFromServer();
+    if (el) {
+      el.textContent = `Imported ${data.cards_added ?? 0} new cards · book now ${data.cards_total ?? "?"} · event ${data.event_key || key}`;
+    }
+    navigate("picklist");
+  } catch (err) {
+    if (el) el.textContent = `Import failed: ${err.message || err}`;
+  }
 }
 
 function renderSettingsPanel() {
@@ -2048,6 +2151,28 @@ function initShell() {
     $("app-shell")?.classList.toggle("is-collapsed");
   });
   $("cta-analyze")?.addEventListener("click", () => navigate("home"));
+  $("cta-vision")?.addEventListener("click", () => navigate("vision"));
+  $("vision-home-open")?.addEventListener("click", () => navigate("vision"));
+  $("vision-home-start")?.addEventListener("click", async () => {
+    const el = $("vision-home-status");
+    if (el) el.textContent = "Starting RoboScout Vision…";
+    try {
+      await startVisionEngine();
+      await renderParallaxStatus();
+      navigate("vision");
+    } catch (err) {
+      if (el) el.textContent = `Start failed: ${err.message || err}`;
+    }
+  });
+  $("vision-import-btn")?.addEventListener("click", () => {
+    importVisionEvent($("vision-event-key")?.value, $("vision-import-status"));
+  });
+  $("settings-vision-import")?.addEventListener("click", () => {
+    const key = $("settings-vision-event-key")?.value || $("vision-event-key")?.value;
+    importVisionEvent(key, $("parallax-season-hint"));
+  });
+  $("parallax-open-tab")?.addEventListener("click", () => navigate("vision"));
+  $("vision-reload")?.addEventListener("click", () => mountVisionFrame(true));
   $("crop-lock-btn")?.addEventListener("click", () => {
     state.cropLocked = !state.cropLocked;
     const status = $("crop-lock-status");
@@ -2080,12 +2205,13 @@ function initShell() {
     const el = $("parallax-status");
     if (el) el.textContent = "Starting RoboScout Vision…";
     try {
-      const res = await fetch("/api/parallax/start", { method: "POST" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
-      if (el) el.textContent = data.reachable ? `Vision up at ${data.ui_url}` : `Started (pid ${data.pid}). Open UI when ready — or use Docker Compose.`;
-      const open = $("parallax-open");
-      if (open && data.ui_url) open.href = data.ui_url;
+      const data = await startVisionEngine();
+      if (el) {
+        el.textContent = data.reachable
+          ? `Vision up at ${data.ui_url}`
+          : `Started (pid ${data.pid}). Open UI when ready — or use Docker Compose.`;
+      }
+      await renderParallaxStatus();
     } catch (err) {
       if (el) el.textContent = `Start failed: ${err.message || err}`;
     }
@@ -2094,6 +2220,8 @@ function initShell() {
     await fetch("/api/parallax/stop", { method: "POST" }).catch(() => null);
     renderParallaxStatus();
   });
+  renderParallaxStatus();
+  syncScoutBookFromServer();
   $("settings-clear-book")?.addEventListener("click", () => {
     if (!window.confirm("Clear scout book and exclusions?")) return;
     saveBook({ matches: [], cards: [], play_by_play: [] });

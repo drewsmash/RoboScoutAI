@@ -413,6 +413,13 @@ class VisionImportRequest(BaseModel):
     replace_event: bool = False
 
 
+class VisionImportEventRequest(BaseModel):
+    """Pull a finished event export from the running Vision service."""
+
+    event_key: str = Field(..., min_length=1, max_length=64)
+    replace_event: bool = True
+
+
 @app.post("/api/parallax/import")
 def parallax_import(body: VisionImportRequest) -> dict:
     """Merge RoboScout Vision / Parallax scouting JSON into the Scoutbook."""
@@ -425,6 +432,34 @@ def parallax_import(body: VisionImportRequest) -> dict:
         return import_vision_payload(payload, replace_event=body.replace_event)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/parallax/import-event")
+def parallax_import_event(body: VisionImportEventRequest) -> dict:
+    """Fetch Vision ``/api/scouting/{event}/export`` and merge into Scoutbook."""
+    from ramscout.parallax_import import import_vision_payload
+    from ramscout.scoutbook import load_scout_book
+
+    fetched = parallax_bridge.fetch_scouting_export(body.event_key)
+    if not fetched.get("ok"):
+        raise HTTPException(
+            status_code=502,
+            detail=fetched.get("error") or "Vision export failed — is RoboScout Vision running?",
+        )
+    try:
+        result = import_vision_payload(fetched["payload"], replace_event=body.replace_event)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    book = load_scout_book()
+    result["scoutbook"] = {
+        "matches": book.get("matches") or [],
+        "cards": book.get("cards") or [],
+        "play_by_play": book.get("play_by_play") or [],
+        "notes": book.get("notes") or {},
+        "watchlist": book.get("watchlist") or [],
+    }
+    result["source_url"] = fetched.get("url")
+    return result
 
 
 @app.get("/api/trackers")

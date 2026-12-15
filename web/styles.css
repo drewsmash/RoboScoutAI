@@ -414,6 +414,45 @@ button.chip { cursor: pointer; font: inherit; }
 }
 .composer-actions.tight { margin-top: 0.55rem; }
 
+.vision-home-card {
+  margin: 1.25rem 0 0.25rem;
+  gap: 0.85rem;
+}
+.vision-home-card h2 {
+  margin: 0.15rem 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  letter-spacing: -0.04em;
+}
+.vision-home-copy .eyebrow { margin-bottom: 0; }
+.vision-import-row {
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.vision-view {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: calc(100vh - var(--mast-h) - 5rem);
+  padding: 0 clamp(1rem, 3vw, 1.75rem) 1.25rem;
+}
+.vision-frame-shell {
+  flex: 1;
+  min-height: 68vh;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  border: 1px solid var(--glass-edge);
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow: var(--glass-shine), var(--shadow-md);
+}
+#vision-frame {
+  display: block;
+  width: 100%;
+  height: min(78vh, 920px);
+  border: 0;
+  background: #050607;
+}
+
 .yt-help {
   margin-top: 1rem;
   padding: 0.9rem 1rem;

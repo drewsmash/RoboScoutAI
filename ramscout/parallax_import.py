@@ -117,15 +117,17 @@ def import_vision_payload(payload: dict[str, Any], *, replace_event: bool = Fals
     book["cards"] = cards
     if event_key:
         matches = list(book.get("matches") or [])
-        ids = {
-            str(m.get("id") or m.get("job_id") or m.get("match_key") or m.get("event_key") or "")
-            for m in matches
-            if isinstance(m, dict)
-        }
-        if event_key not in ids:
+        vision_id = f"vision:{event_key}"
+        ids = set()
+        for m in matches:
+            if isinstance(m, dict):
+                ids.add(str(m.get("id") or m.get("job_id") or m.get("match_key") or m.get("event_key") or ""))
+            elif m is not None:
+                ids.add(str(m))
+        if vision_id not in ids and event_key not in ids:
             matches.append(
                 {
-                    "id": f"vision:{event_key}",
+                    "id": vision_id,
                     "event_key": event_key,
                     "match_key": event_key,
                     "source": "roboscout_vision",
