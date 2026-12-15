@@ -1833,6 +1833,31 @@ function renderMatchLibrary() {
     .join("");
 }
 
+function renderAuthChrome() {
+  fetch("/api/auth/status")
+    .then((r) => r.json())
+    .then((s) => {
+      const chip = $("auth-user-chip");
+      const logout = $("auth-logout");
+      document.body.classList.toggle("website-mode", !!s.enabled);
+      if (!s.enabled) {
+        if (chip) chip.hidden = true;
+        if (logout) logout.hidden = true;
+        return;
+      }
+      if (!s.signed_in) {
+        location.replace("/login?next=/app");
+        return;
+      }
+      if (chip) {
+        chip.hidden = false;
+        chip.textContent = s.user?.name || s.user?.email || "Signed in";
+      }
+      if (logout) logout.hidden = false;
+    })
+    .catch(() => {});
+}
+
 function renderGpuRentalStatus() {
   const el = $("gpu-rent-status");
   const list = $("gpu-rent-providers");
@@ -2043,6 +2068,11 @@ function initShell() {
   applyStoredSettings();
   ["motion-select", "crop-top", "crop-bottom", "top-overview-only", "auto-multicam", "use-local-scout", "tba-key", "openai-key", "google-key", "ai-gateway-key"].forEach((id) => {
     $(id)?.addEventListener("change", () => persistSettings());
+  });
+  renderAuthChrome();
+  $("auth-logout")?.addEventListener("click", async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+    location.href = "/";
   });
   $("settings-save")?.addEventListener("click", () => persistSettings());
   $("home-open-settings")?.addEventListener("click", () => navigate("settings"));

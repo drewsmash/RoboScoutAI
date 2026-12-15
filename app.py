@@ -9,12 +9,14 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.middleware.sessions import SessionMiddleware
 
 from ramscout import __version__, managed
+from ramscout import auth as site_auth
 from ramscout.detect import TRACKER_MODES, list_strategies
 from ramscout.gameconfig import new_season_plan, public_game
 from ramscout import parallax_bridge
@@ -60,6 +62,11 @@ def _safe_upload_name(filename: str | None, suffix: str) -> str:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    try:
+        site_auth.bootstrap_admin()
+    except Exception:  # noqa: BLE001
+        pass
+
     def worker() -> None:
         try:
             if managed.is_managed():
@@ -81,7 +88,47 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="RoboScoutAI", version=__version__, lifespan=lifespan)
 register_suite_routes(app)
+
+
+@app.middleware("http")
+async def auth_gate(request: Request, call_next):
+    if not site_auth.auth_enabled():
+        return await call_next(request)
+    path = request.url.path
+    if site_auth.path_is_public(path):
+        return await call_next(request)
+    user = site_auth.session_user(request)
+    if user:
+        return await call_next(request)
+    if path.startswith("/api/"):
+        return JSONResponse({"detail": "sign in required"}, status_code=401)
+    nxt = path if path.startswith("/") else "/app"
+    return RedirectResponse(url=f"/login?next={nxt}", status_code=303)
+
+
+# Session must wrap auth_gate (add last → outermost) so request.session exists.
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=site_auth.session_secret(),
+    session_cookie="roboscout_session",
+    same_site="lax",
+    https_only=False,
+    max_age=60 * 60 * 24 * 14,
+)
+
 app.mount("/static", StaticFiles(directory=WEB), name="static")
+
+
+class AuthLoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class AuthRegisterRequest(BaseModel):
+    email: str
+    password: str
+    name: str = ""
+    invite_code: str = ""
 
 
 class StartRequest(BaseModel):
@@ -130,8 +177,76 @@ class CompareRequest(BaseModel):
 
 
 @app.get("/")
-def index() -> FileResponse:
+def landing(request: Request):
+    """Marketing site home. Signed-in users go straight to the studio."""
+    if site_auth.auth_enabled() and site_auth.session_user(request):
+        return RedirectResponse(url="/app", status_code=303)
+    if not site_auth.auth_enabled():
+        # Desktop / local: keep the studio as the default surface.
+        return FileResponse(WEB / "index.html")
+    return FileResponse(WEB / "landing.html")
+
+
+@app.get("/login")
+def login_page(request: Request):
+    if not site_auth.auth_enabled():
+        return RedirectResponse(url="/app", status_code=303)
+    if site_auth.session_user(request):
+        return RedirectResponse(url="/app", status_code=303)
+    return FileResponse(WEB / "login.html")
+
+
+@app.get("/app")
+def studio_app(request: Request):
+    if site_auth.auth_enabled() and not site_auth.session_user(request):
+        return RedirectResponse(url="/login?next=/app", status_code=303)
     return FileResponse(WEB / "index.html")
+
+
+@app.get("/api/auth/status")
+def auth_status(request: Request) -> dict:
+    user = site_auth.session_user(request)
+    st = site_auth.status()
+    return {
+        **st,
+        "signed_in": bool(user),
+        "user": user,
+    }
+
+
+@app.post("/api/auth/login")
+def auth_login(body: AuthLoginRequest, request: Request) -> dict:
+    if not site_auth.auth_enabled():
+        return {"ok": True, "auth_disabled": True, "user": None}
+    user = site_auth.authenticate(body.email, body.password)
+    if not user:
+        raise HTTPException(status_code=401, detail="invalid email or password")
+    request.session["user"] = user
+    return {"ok": True, "user": user}
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request) -> dict:
+    request.session.clear()
+    return {"ok": True}
+
+
+@app.post("/api/auth/register")
+def auth_register(body: AuthRegisterRequest, request: Request) -> dict:
+    if not site_auth.auth_enabled():
+        raise HTTPException(status_code=400, detail="auth disabled")
+    if not site_auth.registration_open():
+        raise HTTPException(status_code=403, detail="registration closed — ask an admin")
+    invite = (os.environ.get("ROBOSCOUT_INVITE_CODE") or "").strip()
+    # Invite is enforced only when open registration is off.
+    if invite and not site_auth.allow_open_register() and body.invite_code.strip() != invite:
+        raise HTTPException(status_code=403, detail="invalid invite code")
+    try:
+        user = site_auth.create_user(body.email, body.password, name=body.name, role="member")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    request.session["user"] = user
+    return {"ok": True, "user": user}
 
 
 @app.get("/api/health")
@@ -158,6 +273,7 @@ def health() -> dict:
             "ui_url": parallax.get("ui_url"),
             "upstream_sha": parallax.get("upstream_sha"),
         },
+        "auth": site_auth.status(),
     }
 
 

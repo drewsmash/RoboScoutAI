@@ -17,6 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles/tokens.css" />
   <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles/website.css" />
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div>
@@ -43,6 +44,8 @@
       </nav>
       <div class="sidebar-foot">
         <button type="button" class="sidebar-collapse" id="sidebar-toggle" aria-label="Collapse sidebar">‹</button>
+        <span class="chip ghost" id="auth-user-chip" hidden title="Signed in"></span>
+        <button type="button" class="chip ghost" id="auth-logout" hidden>Sign out</button>
         <span class="chip version" id="version-chip" title="App version">…</span>
         <button type="button" class="chip update" id="update-chip" hidden>Update</button>
       </div>

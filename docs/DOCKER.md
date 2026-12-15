@@ -39,10 +39,25 @@ docker compose --env-file .env.docker up --build
 
 | Service | Container | URL |
 | --- | --- | --- |
-| RoboScoutAI | `roboscout-app` | `http://localhost:$ROBOSCOUT_PORT/` |
+| RoboScoutAI | `roboscout-app` | `http://localhost:$ROBOSCOUT_PORT/` (landing → sign-in → `/app`) |
 | RoboScout Vision | `roboscout-vision` | `http://localhost:$PARALLAX_PORT/` |
 
 Single-match analysis stays on RoboScoutAI. Event-scale multi-cam tracking is Vision.
+
+## 2b. Website auth (default on in Docker)
+
+Docker sets `ROBOSCOUT_AUTH_MODE=on`. Desktop / `uvicorn` from source keeps auth **off** so the studio stays at `/`.
+
+| Var | Purpose |
+| --- | --- |
+| `ROBOSCOUT_AUTH_MODE` | `on` for website gate; `off` for local desktop |
+| `ROBOSCOUT_SESSION_SECRET` | Signed cookie secret (set a long random value in prod) |
+| `ROBOSCOUT_ADMIN_EMAIL` / `ROBOSCOUT_ADMIN_PASSWORD` | First admin (bootstrapped when users DB is empty) |
+| `ROBOSCOUT_ADMIN_NAME` | Display name for that admin |
+| `ROBOSCOUT_ALLOW_REGISTER` | `1` = open registration |
+| `ROBOSCOUT_INVITE_CODE` | Optional shared invite (required on register when set and open register is off) |
+
+Flow: `/` landing → `/login` → `/app` studio. APIs return `401` until signed in. Passwords are PBKDF2-SHA256 in `auth_users.json` under the data volume.
 
 ## 3. GPU (optional)
 

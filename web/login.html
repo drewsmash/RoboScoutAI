@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign in — RoboScoutAI</title>
+  <meta name="color-scheme" content="dark" />
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles/tokens.css" />
+  <link rel="stylesheet" href="/static/styles/website.css" />
+</head>
+<body class="site site-auth">
+  <div class="site-hero-plane" aria-hidden="true">
+    <img class="site-hero-field" src="/static/fields/2026.png" alt="" width="1920" height="960" />
+    <div class="site-hero-veil"></div>
+  </div>
+  <a class="site-brand auth-brand" href="/">
+    <img src="/static/icons/icon-64.png" width="32" height="32" alt="" />
+    <span>RoboScoutAI</span>
+  </a>
+
+  <form class="auth-panel" id="auth-form" autocomplete="on">
+    <h1 id="auth-title">Sign in</h1>
+    <p class="auth-lede" id="auth-lede">Open the scouting studio for your team.</p>
+    <label class="auth-field">
+      <span>Email</span>
+      <input id="email" name="email" type="email" required autocomplete="username" placeholder="you@team.org" />
+    </label>
+    <label class="auth-field">
+      <span>Password</span>
+      <input id="password" name="password" type="password" required minlength="8" autocomplete="current-password" />
+    </label>
+    <label class="auth-field" id="name-field" hidden>
+      <span>Display name</span>
+      <input id="name" name="name" type="text" autocomplete="nickname" />
+    </label>
+    <label class="auth-field" id="invite-field" hidden>
+      <span>Invite code</span>
+      <input id="invite" name="invite" type="text" autocomplete="off" />
+    </label>
+    <p class="auth-error" id="auth-error" hidden></p>
+    <button class="btn-hero" type="submit" id="auth-submit">Sign in</button>
+    <p class="auth-switch">
+      <button type="button" class="linkish" id="auth-toggle" hidden>Need an account? Register</button>
+    </p>
+  </form>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const next = params.get("next") || "/app";
+    let mode = params.get("mode") === "register" ? "register" : "login";
+    const form = document.getElementById("auth-form");
+    const err = document.getElementById("auth-error");
+    const toggle = document.getElementById("auth-toggle");
+    const title = document.getElementById("auth-title");
+    const lede = document.getElementById("auth-lede");
+    const submit = document.getElementById("auth-submit");
+    const nameField = document.getElementById("name-field");
+    const inviteField = document.getElementById("invite-field");
+    let registrationOpen = false;
+    let inviteRequired = false;
+
+    function detailText(data) {
+      const d = data && data.detail;
+      if (typeof d === "string") return d;
+      if (Array.isArray(d)) return d.map((x) => x.msg || JSON.stringify(x)).join("; ");
+      return "Request failed";
+    }
+
+    function paint() {
+      const reg = mode === "register";
+      title.textContent = reg ? "Create account" : "Sign in";
+      lede.textContent = reg
+        ? "Join your team’s RoboScoutAI workspace."
+        : "Open the scouting studio for your team.";
+      submit.textContent = reg ? "Create account" : "Sign in";
+      toggle.textContent = reg ? "Already have an account? Sign in" : "Need an account? Register";
+      toggle.hidden = !registrationOpen;
+      nameField.hidden = !reg;
+      inviteField.hidden = !(reg && inviteRequired);
+      document.getElementById("password").autocomplete = reg ? "new-password" : "current-password";
+    }
+
+    fetch("/api/auth/status").then((r) => r.json()).then((s) => {
+      if (s.signed_in) location.replace(next);
+      if (!s.enabled) location.replace("/app");
+      registrationOpen = !!s.registration_open;
+      inviteRequired = !!s.invite_required;
+      if (!registrationOpen) mode = "login";
+      paint();
+    }).catch(() => paint());
+
+    toggle.addEventListener("click", () => {
+      if (!registrationOpen) return;
+      mode = mode === "login" ? "register" : "login";
+      err.hidden = true;
+      paint();
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      err.hidden = true;
+      const body = {
+        email: document.getElementById("email").value.trim(),
+        password: document.getElementById("password").value,
+        name: document.getElementById("name").value.trim(),
+        invite_code: document.getElementById("invite").value.trim(),
+      };
+      const url = mode === "register" ? "/api/auth/register" : "/api/auth/login";
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(detailText(data) || res.statusText);
+        location.replace(next);
+      } catch (ex) {
+        err.textContent = ex.message || String(ex);
+        err.hidden = false;
+      }
+    });
+  </script>
+</body>
+</html>
