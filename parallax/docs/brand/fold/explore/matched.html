@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Parallax option 2 — matched taper</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Inter, -apple-system, "Segoe UI", Roboto, sans-serif; background: #050810; color: #a0a8c0; width: 1400px; }
+  section { padding: 22px 40px; border-bottom: 1px solid #1a2035; background: #0a0e1a; }
+  section.light { background: #fff; }
+  h2 { font-size: 13px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: #6b7491; margin-bottom: 4px; }
+  p { font-size: 12px; color: #6b7491; margin-bottom: 12px; }
+  .row { display: flex; gap: 60px; align-items: center; }
+  img.big { height: 150px; display: block; }
+  .apphdr { display: flex; align-items: center; justify-content: space-between; background: #0a0e1a;
+            padding: 4px 8px; border-bottom: 1px solid #2a3550; margin-bottom: 8px; }
+  .apphdr nav { display: flex; gap: 4px; }
+  .apphdr nav span { font-size: 12.5px; color: #a0a8c0; padding: 4px 10px; border-radius: 6px; }
+  .apphdr nav span.on { background: #1f2740; color: #e8eaf0; }
+</style></head><body>
+<section><h2>Before — subtle panels, letters on their own gentler taper</h2>
+  <p>Panels 1.5× taller at the gap than at the edge. Letter tops kink where they meet the panel.</p>
+  <img class="big" src="subtle-dark.svg" alt=""></section>
+<section><h2>Matched — gentle (one slope 0.16)</h2>
+  <p>Letter tops and bottoms run straight on from the panel corners. Panels 1.12×, P ends at 39% height.</p>
+  <img class="big" src="matched-gentle-dark.svg" alt=""></section>
+<section><h2>Matched — medium (0.22)</h2>
+  <p>Panels 1.16×, P ends at 27%.</p>
+  <img class="big" src="matched-medium-dark.svg" alt=""></section>
+<section><h2>Matched — steep (0.30)</h2>
+  <p>Panels 1.22×, P ends at 17%.</p>
+  <img class="big" src="matched-steep-dark.svg" alt=""></section>
+<section class="light"><h2>Medium on light</h2>
+  <img class="big" src="matched-medium-light.svg" alt=""></section>
+<section><h2>App header, 30 px — gentle, then medium</h2>
+  <div class="apphdr"><img src="matched-gentle-dark.svg" alt="" style="height:30px;display:block">
+    <nav><span class="on">Scorer</span><span>Replays</span><span>Match History</span><span>Scouting</span></nav></div>
+  <div class="apphdr"><img src="matched-medium-dark.svg" alt="" style="height:30px;display:block">
+    <nav><span class="on">Scorer</span><span>Replays</span><span>Match History</span><span>Scouting</span></nav></div>
+</section>
+</body></html>

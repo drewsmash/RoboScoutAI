@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Parallax — option 1 vs option 2</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Inter, -apple-system, "Segoe UI", Roboto, sans-serif; background: #050810; color: #a0a8c0; width: 1400px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; }
+  .col { border-right: 1px solid #1a2035; }
+  .col:last-child { border-right: 0; }
+  h1 { font-size: 15px; font-weight: 600; color: #e8eaf0; padding: 20px 32px 4px; }
+  h1 span { color: #6b7491; font-weight: 400; }
+  .blk { padding: 20px 32px; border-bottom: 1px solid #1a2035; }
+  .dark { background: #0a0e1a; }
+  .light { background: #fff; }
+  h2 { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #6b7491; margin-bottom: 12px; }
+  .hero { height: 220px; display: flex; flex-direction: column; justify-content: center; }
+  .hero img { max-width: 100%; max-height: 120px; display: block; }
+  .apphdr { display: flex; align-items: center; justify-content: space-between; background: #0a0e1a;
+            padding: 4px 8px; border: 1px solid #2a3550; border-radius: 4px; }
+  .apphdr img { display: block; }
+  .apphdr nav { display: flex; gap: 2px; }
+  .apphdr nav span { font-size: 12px; color: #a0a8c0; padding: 3px 8px; border-radius: 6px; }
+  .apphdr nav span.on { background: #1f2740; color: #e8eaf0; }
+  .tabs { display: flex; gap: 2px; padding: 6px 6px 0; border-radius: 8px 8px 0 0; margin-bottom: 8px; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 7px 10px; width: 190px; font-size: 12px; border-radius: 8px 8px 0 0; }
+  .tab img { width: 16px; height: 16px; }
+  .tabs.lt { background: #dee1e6; } .tabs.lt .tab.on { background: #fff; color: #222; } .tabs.lt .tab { color: #555; }
+  .tabs.dk { background: #202124; } .tabs.dk .tab.on { background: #35363a; color: #e8eaed; } .tabs.dk .tab { color: #9aa0a6; }
+  .icons { display: flex; gap: 24px; align-items: end; }
+  .icons div { border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+<div class="cols">
+  <div class="col">
+    <h1>Option 1 — stereo <span>(red/blue split, widest at the P)</span></h1>
+    <div class="blk dark hero"><img src="stereo/parallax-wordmark-dark.svg" alt=""></div>
+    <div class="blk light hero"><img src="stereo/parallax-wordmark-light.svg" alt=""></div>
+    <div class="blk"><h2>App header</h2>
+      <div class="apphdr"><img src="stereo/parallax-wordmark-dark-small.svg" alt="" style="height:22px">
+        <nav><span class="on">Scorer</span><span>Replays</span><span>Scouting</span></nav></div></div>
+    <div class="blk"><h2>Tabs + icons</h2>
+      <div class="tabs lt"><div class="tab on"><img src="stereo/favicon-on-light.svg" alt="">Parallax</div><div class="tab"><img src="stereo/favicon-on-light.svg" alt="">Scouting — Parallax</div></div>
+      <div class="tabs dk"><div class="tab on"><img src="stereo/favicon-on-dark.svg" alt="">Parallax</div><div class="tab"><img src="stereo/favicon-on-dark.svg" alt="">Scouting — Parallax</div></div>
+      <div class="icons">
+        <div style="width:48px;height:48px;background:#fff"><img src="stereo/favicon-on-light.svg" width="32" height="32" alt=""></div>
+        <div style="width:48px;height:48px;background:#202124"><img src="stereo/favicon-on-dark.svg" width="32" height="32" alt=""></div>
+        <div style="width:108px;height:108px;background:#e5e5ea"><img src="stereo/app-icon.svg" width="96" height="96" alt=""></div>
+      </div></div>
+  </div>
+  <div class="col">
+    <h1>Option 2 — fold <span>(your LL panels, medium shared slope)</span></h1>
+    <div class="blk dark hero"><img src="fold/parallax-wordmark-dark.svg" alt=""></div>
+    <div class="blk light hero"><img src="fold/parallax-wordmark-light.svg" alt=""></div>
+    <div class="blk"><h2>App header</h2>
+      <div class="apphdr"><img src="fold/parallax-wordmark-dark-small.svg" alt="" style="height:30px">
+        <nav><span class="on">Scorer</span><span>Replays</span><span>Scouting</span></nav></div></div>
+    <div class="blk"><h2>Tabs + icons</h2>
+      <div class="tabs lt"><div class="tab on"><img src="fold/favicon.svg" alt="">Parallax</div><div class="tab"><img src="fold/favicon.svg" alt="">Scouting — Parallax</div></div>
+      <div class="tabs dk"><div class="tab on"><img src="fold/favicon.svg" alt="">Parallax</div><div class="tab"><img src="fold/favicon.svg" alt="">Scouting — Parallax</div></div>
+      <div class="icons">
+        <div style="width:48px;height:48px;background:#fff"><img src="fold/favicon.svg" width="32" height="32" alt=""></div>
+        <div style="width:48px;height:48px;background:#202124"><img src="fold/favicon.svg" width="32" height="32" alt=""></div>
+        <div style="width:108px;height:108px;background:#e5e5ea"><img src="fold/app-icon.svg" width="96" height="96" alt=""></div>
+      </div></div>
+  </div>
+</div>
+</body>
+</html>

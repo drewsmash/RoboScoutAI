@@ -1,4 +1,4 @@
-from ramscout.gameconfig import available_years, load_game, public_game
+from ramscout.gameconfig import available_years, load_game, public_game, templates
 
 
 def test_loads_2026_rebuilt_layout():
@@ -19,3 +19,5 @@ def test_public_game_exposes_field_assets():
     assert pub["field_image"].startswith("/static/")
     assert pub["match_end_s"] == 160
     assert pub["landmarks"]["blue_hub"]["label"] == "Hub"
+    assert "_template_2027.json" in pub["templates"]
+    assert "_template_2027.json" in templates()

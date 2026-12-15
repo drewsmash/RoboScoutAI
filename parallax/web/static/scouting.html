@@ -1,0 +1,3241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scouting — RoboScout Vision</title>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/style.css?v=20261203a">
+<style>
+  /* Data colours: the dataviz reference palette, dark-surface steps (this app is
+     dark-only). Categorical order is the CVD-safety mechanism, so it is fixed. */
+  :root {
+    --cat-1:#3987e5; --cat-2:#d95926; --cat-3:#199e70; --cat-4:#c98500;
+    --cat-5:#d55181; --cat-6:#008300; --cat-7:#9085e9; --cat-8:#e66767;
+    --cat-other:#8a93a8;
+    --st-warning:#fab219; --st-serious:#ec835a;
+  }
+  a.nav-btn { text-decoration:none; display:inline-block; }
+  .sc-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:0.75rem;
+                padding:0.6rem 0; border-bottom:1px solid var(--border); }
+  .sc-toolbar label { color:var(--text-secondary); font-size:0.85rem; }
+  .sc-toolbar select, .sc-search, .sc-select {
+    background:var(--bg-tertiary); color:var(--foreground); border:1px solid var(--input);
+    border-radius:calc(var(--radius) - 2px); padding:0.3rem 0.5rem; font-size:0.85rem; }
+  .sc-status { color:var(--text-secondary); font-size:0.82rem; }
+  .sc-status b { color:var(--foreground); font-weight:600; }
+  .sc-export { margin-left:auto; font-size:0.82rem; color:var(--primary); text-decoration:none; }
+  .sc-export:hover { text-decoration:underline; }
+  .sc-push { font-size:0.82rem; color:var(--primary); background:none; border:none; cursor:pointer; padding:0; }
+  .sc-push:hover:not(:disabled) { text-decoration:underline; }
+  .sc-push:disabled { color:var(--text-secondary); cursor:default; }
+
+  .sc-layout { display:grid; grid-template-columns:190px minmax(0,1fr); gap:0.9rem;
+               padding-top:0.75rem; flex:1; min-height:0; }
+  .sc-teams { display:flex; flex-direction:column; gap:0.4rem; min-height:0; }
+  .sc-search { width:100%; }
+  .sc-team-list { overflow-y:auto; max-height:calc(100vh - 170px); display:flex;
+                  flex-direction:column; gap:2px; padding-right:2px; }
+  .sc-team { display:flex; justify-content:space-between; align-items:baseline; width:100%;
+             background:transparent; border:1px solid transparent; color:var(--foreground);
+             border-radius:calc(var(--radius) - 2px); padding:0.25rem 0.5rem; cursor:pointer;
+             font-size:0.88rem; font-variant-numeric:tabular-nums; text-align:left; }
+  .sc-team:hover { background:var(--accent); }
+  .sc-team.active { background:var(--primary); color:#fff; }
+  .sc-team small { color:var(--text-secondary); font-size:0.75rem; }
+  .sc-team.active small { color:#dbe7ff; }
+  .sc-team.unlabelled { color:var(--text-secondary); }
+
+  .sc-main { display:flex; flex-direction:column; gap:0.9rem; min-width:0; }
+  .sc-panel { background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+              padding:0.75rem 0.9rem; }
+  .sc-panel-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:0.6rem 1rem;
+                   margin-bottom:0.6rem; }
+  .sc-panel-head h2 { font-size:1rem; font-weight:600; }
+  .sc-panel-head .sc-sub { color:var(--text-secondary); font-size:0.82rem; }
+  .sc-panel-head .sc-controls { margin-left:auto; display:flex; flex-wrap:wrap; gap:0.4rem 0.9rem;
+                                align-items:center; font-size:0.82rem; color:var(--text-secondary); }
+  .sc-controls label { display:inline-flex; align-items:center; gap:0.3rem; cursor:pointer; }
+  .sc-empty { color:var(--text-secondary); font-size:0.88rem; padding:1rem 0; }
+  .sc-note { color:var(--text-secondary); font-size:0.76rem; margin-top:0.5rem; line-height:1.45; }
+
+  /* ---- auto paths ---- */
+  .sc-auto-body { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:0.8rem; align-items:start; }
+  .sc-canvas-wrap { position:relative; min-width:0; }
+  .sc-canvas-wrap canvas { display:block; border-radius:calc(var(--radius) - 2px); }
+  .sc-tip { position:absolute; pointer-events:none; background:rgba(10,14,26,0.94);
+            border:1px solid var(--border); border-radius:6px; padding:0.3rem 0.5rem;
+            font-size:0.78rem; color:var(--foreground); white-space:nowrap; display:none; z-index:3;
+            box-shadow:0 4px 12px rgba(0,0,0,0.4); }
+  .sc-list { max-height:520px; overflow-y:auto; display:flex; flex-direction:column; gap:0.35rem;
+             font-size:0.83rem; }
+  .sc-group { border:1px solid var(--border); border-radius:calc(var(--radius) - 2px);
+              background:var(--bg-tertiary); }
+  .sc-group.sel { border-color:var(--ring); box-shadow:0 0 0 1px var(--ring); }
+  .sc-group-head { display:flex; align-items:center; gap:0.45rem; width:100%; padding:0.35rem 0.5rem;
+                   background:transparent; border:none; color:var(--foreground); cursor:pointer;
+                   text-align:left; font-size:0.83rem; }
+  .sc-group-head .sc-caret { margin-left:auto; color:var(--text-secondary); font-size:0.7rem;
+                             transition:transform 0.15s; }
+  .sc-group.open .sc-caret { transform:rotate(90deg); }
+  .sc-group-head .sc-meta { color:var(--text-secondary); font-size:0.76rem; }
+  .sc-group-body { display:none; padding:0 0.35rem 0.35rem; flex-direction:column; gap:2px; }
+  .sc-group.open .sc-group-body { display:flex; }
+  .sc-swatch { width:16px; height:4px; border-radius:2px; flex:none; }
+  .sc-swatch.dashed { background:repeating-linear-gradient(90deg, var(--cat-other) 0 4px, transparent 4px 7px) !important; }
+  .sc-match { display:flex; flex-wrap:wrap; align-items:center; gap:0.3rem 0.45rem; width:100%;
+              padding:0.25rem 0.4rem; background:transparent; border:1px solid transparent;
+              border-radius:4px; color:var(--foreground); cursor:pointer; text-align:left;
+              font-size:0.8rem; font-variant-numeric:tabular-nums; }
+  .sc-match:hover { background:var(--accent); }
+  .sc-match.sel { border-color:var(--ring); background:rgba(59,130,246,0.12); }
+  .sc-match.muted { color:var(--text-secondary); cursor:default; }
+  .sc-match.muted:hover { background:transparent; }
+  .sc-match .mk { font-weight:600; min-width:2.6rem; }
+  .sc-match .cov { color:var(--text-secondary); }
+  .sc-match .rep { color:var(--text-secondary); font-size:0.72rem; }
+  .sc-all { font-size:0.65rem; padding:0.05rem 0.35rem; border-radius:3px; font-weight:600; }
+  .sc-all.red { background:var(--red-bg); color:#fca5a5; border:1px solid var(--red-border); }
+  .sc-all.blue { background:var(--blue-bg); color:#9cc8ff; border:1px solid var(--blue-border); }
+  .sc-badge { font-size:0.66rem; padding:0.02rem 0.35rem; border-radius:999px; border:1px solid var(--border);
+              color:var(--text-secondary); white-space:nowrap; }
+  .sc-badge.warn { color:var(--st-warning); border-color:rgba(250,178,25,0.55); }
+  .sc-badge.serious { color:var(--st-serious); border-color:rgba(236,131,90,0.55); }
+  .sc-section-label { color:var(--text-secondary); font-size:0.72rem; text-transform:uppercase;
+                      letter-spacing:0.04em; margin:0.35rem 0 0.1rem; }
+
+  /* ---- heatmap ---- */
+  .sc-chips { display:inline-flex; flex-wrap:wrap; gap:0.25rem; }
+  .sc-chip { font-size:0.76rem; padding:0.15rem 0.55rem; border-radius:999px; cursor:pointer;
+             border:1px solid var(--border); background:transparent; color:var(--text-secondary); }
+  .sc-chip.on { background:var(--accent); color:var(--foreground); border-color:var(--ring); }
+  .sc-legend { display:inline-flex; align-items:center; gap:0.4rem; font-size:0.76rem;
+               color:var(--text-secondary); font-variant-numeric:tabular-nums; }
+  .sc-legend .bar { width:110px; height:8px; border-radius:2px; }
+  .sc-heat-grid { display:grid; gap:0.6rem 0.6rem; align-items:start; }
+  .sc-heat-colhead { font-size:0.82rem; font-weight:600; }
+  .sc-heat-colhead small { display:block; font-weight:400; color:var(--text-secondary); font-size:0.74rem; }
+  .sc-heat-rowhead { font-size:0.82rem; font-weight:600; padding-top:0.2rem; }
+  .sc-heat-rowhead small { display:block; font-weight:400; color:var(--text-secondary); font-size:0.74rem; }
+  .sc-heat-cell { min-width:0; position:relative; }
+  .sc-heat-cell canvas { display:block; width:100%; border-radius:4px; }
+  .sc-heat-cap { font-size:0.74rem; color:var(--text-secondary); margin-top:0.2rem;
+                 font-variant-numeric:tabular-nums; line-height:1.35; }
+  .sc-heat-cap b { color:var(--foreground); font-weight:600; }
+  .sc-table { border-collapse:collapse; font-size:0.78rem; margin-top:0.4rem;
+              font-variant-numeric:tabular-nums; }
+  .sc-table th, .sc-table td { padding:0.2rem 0.6rem; border-bottom:1px solid var(--border); text-align:right; }
+  .sc-table th:first-child, .sc-table td:first-child { text-align:left; }
+  .sc-table th { color:var(--text-secondary); font-weight:500; }
+  details.sc-details summary { cursor:pointer; color:var(--text-secondary); font-size:0.8rem; margin-top:0.5rem; }
+
+  /* ---- team rankings ---- */
+  .sc-table-wrap { overflow:auto; max-height:560px; border:1px solid var(--border);
+                   border-radius:calc(var(--radius) - 2px); }
+  .sc-rank { width:100%; min-width:720px; margin-top:0; }
+  .sc-rank th { cursor:pointer; user-select:none; white-space:nowrap; position:sticky; top:0; z-index:1;
+                background:var(--card); }
+  .sc-rank th:hover, .sc-rank th.sorted { color:var(--foreground); }
+  .sc-rank th .dir { font-size:0.65rem; margin-left:0.2rem; }
+  .sc-rank th.left, .sc-rank td.left { text-align:left; }
+  .sc-rank td { white-space:nowrap; }
+  .sc-rank tr.sc-rrow { cursor:pointer; }
+  .sc-rank tr.sc-rrow:hover td { background:var(--accent); }
+  .sc-rank tr.active td { background:rgba(59,130,246,0.16); }
+  .sc-rank tr.low td { color:var(--text-secondary); }
+  .sc-rank tr.low td.team::after { content:' low data'; font-size:0.65rem; color:var(--st-warning); }
+  .sc-rank td.score { font-weight:600; color:var(--foreground); }
+  .sc-rank tr.low td.score { color:var(--text-secondary); font-weight:500; }
+  .sc-rank td.rk { color:var(--text-secondary); }
+  /* the Team column stays put when a wide table (Defense) scrolls sideways */
+  .sc-rank td.team, .sc-rank th:nth-child(2) { position:sticky; left:0; background:var(--card); }
+  .sc-rank th:nth-child(2) { z-index:2; }
+  .sc-rank tr.sc-rrow:hover td.team { background:var(--accent); }
+  .sc-rank tr.active td.team { background:linear-gradient(rgba(59,130,246,0.16), rgba(59,130,246,0.16)), var(--card); }
+
+  /* ---- shooting & passing analytics ---- */
+  #rankTabs { display:flex; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; gap:0.25rem; }
+  #rankTabs::-webkit-scrollbar { display:none; }
+  #rankTabs .sc-chip[aria-selected="true"] { position:relative; }
+  #rankTabs .sc-chip[aria-selected="true"]::after {
+    content:''; position:absolute; inset:auto 8px -1px; border-bottom:2px solid var(--primary);
+  }
+  .sc-sp-panel { container-type:inline-size; }
+  .sc-role { display:inline-block; font-size:0.68rem; font-weight:600; padding:0.06rem 0.42rem;
+             border-radius:999px; text-transform:capitalize; letter-spacing:0.02em; }
+  .sc-role.scorer { background:rgba(245,158,11,0.16); color:#fbbf24; border:1px solid rgba(245,158,11,0.45); }
+  .sc-role.hybrid { background:rgba(25,158,112,0.16); color:#34d399; border:1px solid rgba(25,158,112,0.45); }
+  .sc-role.feeder { background:rgba(56,189,248,0.16); color:#38bdf8; border:1px solid rgba(56,189,248,0.45); }
+  .sc-role.support { background:rgba(138,147,168,0.16); color:#a0a8c0; border:1px solid rgba(138,147,168,0.38); }
+
+  .sc-kpi-grid { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:0.55rem; margin-bottom:0.75rem; }
+  .sc-kpi { background:var(--bg-tertiary); border:1px solid var(--border); border-radius:calc(var(--radius) - 2px);
+            padding:0.55rem 0.65rem; display:flex; flex-direction:column; gap:0.15rem; min-width:0; }
+  .sc-kpi-lbl { font-size:0.71rem; color:var(--text-secondary); text-transform:uppercase;
+                letter-spacing:0.04em; display:flex; justify-content:space-between; align-items:center; gap:0.25rem; }
+  .sc-kpi-val { font-size:clamp(1.05rem, 1.4vw, 1.38rem); font-weight:700; color:var(--foreground);
+                font-variant-numeric:tabular-nums; line-height:1.2; }
+  .sc-kpi-sub { font-size:0.73rem; color:var(--text-secondary); font-variant-numeric:tabular-nums; line-height:1.3; }
+  .sc-kpi-rank { font-size:0.68rem; font-weight:600; color:#9cc8ff; background:rgba(59,130,246,0.14);
+                 border:1px solid rgba(59,130,246,0.35); border-radius:999px; padding:0.02rem 0.38rem; }
+  .sc-conf-bar { display:flex; height:8px; border-radius:4px; overflow:hidden; background:#0d1220;
+                 margin:0.22rem 0 0.15rem; gap:1px; }
+  .sc-conf-seg { height:100%; }
+
+  .sc-sp-maps { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0.75rem; margin-bottom:0.75rem; }
+  .sc-sp-card { background:var(--bg-tertiary); border:1px solid var(--border); border-radius:calc(var(--radius) - 2px);
+                padding:0.55rem 0.65rem; min-width:0; display:flex; flex-direction:column; gap:0.35rem; }
+  .sc-sp-card-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.35rem; }
+  .sc-sp-card-head h3 { font-size:0.84rem; font-weight:600; color:var(--foreground); }
+  .sc-sp-card-head small { font-size:0.73rem; color:var(--text-secondary); font-variant-numeric:tabular-nums; }
+
+  .sc-sp-charts { display:grid; grid-template-columns:1.35fr 1fr 0.95fr; gap:0.75rem; margin-bottom:0.45rem; }
+  .sc-chart-wrap { position:relative; min-width:0; width:100%; }
+  .sc-chart-wrap canvas { display:block; width:100%; border-radius:4px; }
+  .sc-chart-legend { display:flex; flex-wrap:wrap; gap:0.55rem; font-size:0.72rem; color:var(--text-secondary);
+                     align-items:center; }
+  .sc-dot-leg { display:inline-flex; align-items:center; gap:0.25rem; }
+  .sc-dot-leg i { width:9px; height:9px; border-radius:2px; display:inline-block; }
+  .sc-dot-leg i.round { border-radius:50%; }
+  .sc-dot-leg i.line { height:2px; width:12px; border-radius:1px; }
+
+  .sc-scatter-box { margin-top:0.75rem; background:var(--bg-tertiary); border:1px solid var(--border);
+                    border-radius:calc(var(--radius) - 2px); padding:0.6rem 0.75rem; }
+  .sc-scatter-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+                     gap:0.45rem 0.75rem; margin-bottom:0.45rem; }
+  .sc-scatter-head h3 { font-size:0.86rem; font-weight:600; }
+
+  @container (max-width: 1080px) {
+    .sc-kpi-grid { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+    .sc-sp-charts { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .sc-sp-charts > :first-child { grid-column:1 / -1; }
+  }
+  @container (max-width: 720px) {
+    .sc-kpi-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .sc-sp-maps { grid-template-columns:minmax(0, 1fr); }
+    .sc-sp-charts { grid-template-columns:minmax(0, 1fr); }
+  }
+
+  /* ---- defense types visuals ---- */
+  .dt-box { container-type:inline-size; }
+  .dt-sec { margin-top:0.85rem; }
+  .dt-sec:first-of-type { margin-top:0.3rem; }
+  .dt-sec-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.35rem 0.75rem; }
+  .dt-sec h4 { font-size:0.8rem; font-weight:600; color:var(--foreground); }
+  .dt-desc { font-size:0.74rem; color:var(--text-secondary); line-height:1.4; margin:0.15rem 0 0.4rem; }
+  .dt-maps { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:0.6rem; }
+  .dt-map-title { font-size:0.76rem; font-weight:600; color:var(--foreground); margin-bottom:0.2rem;
+                  font-variant-numeric:tabular-nums; }
+  .dt-map-title small { font-weight:400; color:var(--text-secondary); }
+  .dt-sw { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:0.25rem; }
+  .sc-dot-leg i.dt-hatch, .dt-sw.dt-hatch {
+    background:repeating-linear-gradient(135deg, #d97706 0 2px, rgba(217,119,6,0.22) 2px 4px); }
+  .sc-dot-leg i.dt-hollow { background:transparent; border:1.5px solid #dce3f0; border-radius:50%; width:8px; height:8px; }
+  .dt-split { white-space:nowrap; }
+  /* ---- announcer notes (rankings box, Announcer tab only) ---- */
+  .an-notes { display:flex; flex-direction:column; max-height:420px; overflow:auto; }
+  .an-note { display:flex; flex-wrap:wrap; align-items:baseline; gap:0.2rem 0.5rem; font-size:0.8rem;
+             padding:0.3rem 0; border-bottom:1px solid var(--border); line-height:1.4; }
+  .an-note:last-child { border-bottom:none; }
+  .an-when { color:var(--text-secondary); font-variant-numeric:tabular-nums; white-space:nowrap; min-width:9.5rem; }
+  .an-when b { color:var(--foreground); font-weight:600; margin-right:0.3rem; }
+  .an-team { font:inherit; font-weight:600; color:var(--primary); background:none; border:none; padding:0; cursor:pointer; }
+  .an-team:hover { text-decoration:underline; }
+  .an-quote { color:var(--foreground); flex:1 1 16rem; min-width:0; }
+  .an-note a { color:var(--primary); font-size:0.76rem; text-decoration:none; white-space:nowrap; }
+  .an-note a:hover { text-decoration:underline; }
+  .an-note.weak .an-quote, .an-note.weak .an-when b { color:var(--text-secondary); }
+  .an-note.weak .an-quote::after { content:' (loose match)'; font-size:0.7rem; }
+  .an-note.routine.weak .an-quote::after { content:none; }
+  .sc-kpi-grid.dt-kpis { grid-template-columns:repeat(4, minmax(0, 1fr)); }
+  .dt-team-grid { display:grid; grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr); gap:0.75rem; margin-top:0.75rem; }
+  @container (max-width: 620px) {
+    .dt-maps { grid-template-columns:minmax(0, 1fr); }
+  }
+  @container (max-width: 1080px) {
+    .sc-kpi-grid.dt-kpis { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  }
+  @container (max-width: 760px) {
+    .dt-team-grid { grid-template-columns:minmax(0, 1fr); }
+  }
+
+  @media (max-width: 1100px) {
+    .sc-auto-body { grid-template-columns:minmax(0,1fr); }
+    .sc-list { max-height:none; }
+  }
+  @media (max-width: 720px) {
+    .sc-layout { grid-template-columns:minmax(0,1fr); }
+    .sc-team-list { max-height:180px; }
+  }
+</style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body data-mode="standard">
+<div class="container">
+  <header>
+    <h1><img class="brand-wordmark" src="/static/brand/wordmark-header.svg" alt="RoboScout Vision"></h1>
+    <nav>
+      <a class="nav-btn" href="/">Scorer</a>
+      <span class="nav-btn active">Scouting</span>
+    </nav>
+  </header>
+
+  <div class="sc-toolbar">
+    <label for="eventSel">Event</label>
+    <select id="eventSel"></select>
+    <span class="sc-status" id="eventStatus">Loading events…</span>
+    <a class="sc-export" id="exportLink" href="#" target="_blank" rel="noopener" style="display:none">Export JSON</a>
+    <button class="sc-push" id="pushBtn" type="button" style="display:none"
+            title="Send this event's auto paths to RoboRecon (ROBORECON_URL)">Send paths to RoboRecon</button>
+  </div>
+
+  <div class="sc-layout">
+    <aside class="sc-teams">
+      <input class="sc-search" id="teamSearch" type="search" placeholder="Find team…" autocomplete="off" aria-label="Find team">
+      <div class="sc-team-list" id="teamList" role="listbox" aria-label="Teams"></div>
+    </aside>
+
+    <main class="sc-main">
+      <section class="sc-panel" id="rankPanel" style="display:none">
+        <div class="sc-panel-head">
+          <h2>Team rankings</h2>
+          <span class="sc-sub" id="rankSub"></span>
+          <div class="sc-controls">
+            <span class="sc-chips" id="rankTabs" role="tablist" aria-label="Ranking"></span>
+            <label id="optExcludeDeadWrap" style="display:none" title="Leave out matches where the webcast announcer said this team's robot was dead (from the Announcer tab). Only that team's own numbers change. A brief stall the robot recovered from also counts."><input type="checkbox" id="optExcludeDead"> Leave out dead-robot matches</label>
+          </div>
+        </div>
+        <div class="sc-table-wrap" id="rankBody"></div>
+        <p class="sc-note" id="rankExcluded" style="display:none"></p>
+        <div class="sc-scatter-box" id="spScatterBox" style="display:none">
+          <div class="sc-scatter-head">
+            <h3>Event shooting &amp; passing landscape</h3>
+            <div class="sc-chips" id="spScatterPresets" role="tablist" aria-label="Scatter plot view">
+              <button type="button" class="sc-chip on" role="tab" aria-selected="true" data-preset="pts_rate">Points vs Fire Rate</button>
+              <button type="button" class="sc-chip" role="tab" aria-selected="false" data-preset="shoot_pass">Shooting vs Passing</button>
+              <button type="button" class="sc-chip" role="tab" aria-selected="false" data-preset="auto_teleop">Auto vs Teleop</button>
+              <button type="button" class="sc-chip" role="tab" aria-selected="false" data-preset="range_eff">Range vs Efficiency</button>
+            </div>
+            <div class="sc-chart-legend">
+              <span class="sc-dot-leg"><i class="round" style="background:#f59e0b"></i>Scorer</span>
+              <span class="sc-dot-leg"><i class="round" style="background:#199e70"></i>Hybrid</span>
+              <span class="sc-dot-leg"><i class="round" style="background:#38bdf8"></i>Feeder</span>
+              <span class="sc-dot-leg"><i class="round" style="background:#8a93a8"></i>Support</span>
+            </div>
+          </div>
+          <div class="sc-chart-wrap" id="spScatterWrap">
+            <canvas id="spScatterCanvas" role="img" aria-label="Event shooting and passing scatter chart"></canvas>
+            <div class="sc-tip" id="spScatterTip"></div>
+          </div>
+        </div>
+        <div class="sc-scatter-box dt-box" id="dtEventBox" style="display:none">
+          <div class="sc-scatter-head">
+            <h3>Event defense landscape</h3>
+            <div class="sc-chart-legend" id="dtEventLegend"></div>
+          </div>
+          <div class="dt-sec">
+            <h4>Who plays defense</h4>
+            <p class="dt-desc">Seconds of labelled defense per counted match, split by type: the 15 teams that play the most (teams with too few counted matches left out). Click a bar to open that team.</p>
+            <div class="sc-chart-wrap" id="dtWhoWrap">
+              <canvas id="dtWhoCanvas" role="img" aria-label="Stacked bars: defense seconds per match by type for the top teams"></canvas>
+              <div class="sc-tip" id="dtWhoTip"></div>
+            </div>
+          </div>
+          <div class="dt-sec">
+            <div class="dt-sec-head">
+              <h4>Where it happens</h4>
+              <span class="sc-chips" id="dtWhereChips" aria-label="Whose position the maps show">
+                <button type="button" class="sc-chip on" data-where="defender" aria-pressed="true">Defender position</button>
+                <button type="button" class="sc-chip" data-where="target" aria-pressed="false">Defended robot position</button>
+              </span>
+            </div>
+            <p class="dt-desc">Seconds of labelled defense by field cell, seen from the defended robot: its own wall is on the left. Each map has its own scale; brighter = more seconds.</p>
+            <div class="sc-empty" id="dtWhereEmpty" style="display:none">No location data in this result yet (re-run the metric).</div>
+            <div class="dt-maps" id="dtWhereMaps">
+              <div><div class="dt-map-title" id="dtWhereTitle-crossing"></div>
+                <div class="sc-chart-wrap" id="dtWhereWrap-crossing"><canvas id="dtWhereCanvas-crossing" role="img" aria-label="Field map of crossing defense"></canvas><div class="sc-tip" id="dtWhereTip-crossing"></div></div></div>
+              <div><div class="dt-map-title" id="dtWhereTitle-zone"></div>
+                <div class="sc-chart-wrap" id="dtWhereWrap-zone"><canvas id="dtWhereCanvas-zone" role="img" aria-label="Field map of zone defense"></canvas><div class="sc-tip" id="dtWhereTip-zone"></div></div></div>
+              <div><div class="dt-map-title" id="dtWhereTitle-neutral"></div>
+                <div class="sc-chart-wrap" id="dtWhereWrap-neutral"><canvas id="dtWhereCanvas-neutral" role="img" aria-label="Field map of neutral-zone defense"></canvas><div class="sc-tip" id="dtWhereTip-neutral"></div></div></div>
+            </div>
+          </div>
+          <div class="dt-sec">
+            <div class="dt-sec-head">
+              <h4>What a blocked crossing costs</h4>
+              <div class="sc-chart-legend">
+                <span class="sc-dot-leg"><i class="round" style="background:#8a93a8"></i>Clean (median s)</span>
+                <span class="sc-dot-leg"><i class="round" style="background:#d97706"></i>Blocked (median s)</span>
+              </div>
+            </div>
+            <p class="dt-desc">Each team's own trips home across its barrier: median seconds when clean and when a defender was on it at the start. Teams with at least 3 blocked crossings, biggest delay first.</p>
+            <p class="dt-desc" id="dtCostSub"></p>
+            <div class="sc-chart-wrap" id="dtCostWrap">
+              <canvas id="dtCostCanvas" role="img" aria-label="Dumbbell chart: clean vs blocked crossing time per team"></canvas>
+              <div class="sc-tip" id="dtCostTip"></div>
+            </div>
+          </div>
+        </div>
+        <div class="sc-scatter-box" id="anNotesBox" style="display:none">
+          <div class="sc-scatter-head">
+            <h3 id="anNotesTitle">What the announcer said</h3>
+            <span class="sc-chips" id="anNotesScope" role="tablist" aria-label="Announcer notes shown"></span>
+          </div>
+          <div class="an-notes" id="anNotesList"></div>
+        </div>
+        <p class="sc-note" id="rankNote"></p>
+      </section>
+
+      <section class="sc-panel sc-sp-panel" id="spPanel" style="display:none">
+        <div class="sc-panel-head">
+          <h2 id="spTitle">Shooting &amp; passing</h2>
+          <span class="sc-sub" id="spSub"></span>
+          <div class="sc-controls">
+            <label title="Show individual shooting & passing volley locations sized by duration/points"><input type="checkbox" id="optSpDots" checked> Volley markers</label>
+            <select class="sc-select" id="spMapMode" aria-label="Heatmap scope">
+              <option value="team">Selected team</option>
+              <option value="event">Event-wide hotspots</option>
+            </select>
+            <select class="sc-select" id="spTrendOverlay" aria-label="Match trend line overlay">
+              <option value="rate">Line: Peak fire rate (b/s)</option>
+              <option value="pass">Line: Passing (s/match)</option>
+              <option value="share">Line: Alliance share (%)</option>
+            </select>
+          </div>
+        </div>
+        <div id="spBody"></div>
+        <p class="sc-note" id="spNote"></p>
+      </section>
+
+      <section class="sc-panel sc-sp-panel" id="dtPanel" style="display:none">
+        <div class="sc-panel-head">
+          <h2 id="dtTitle">Defense</h2>
+          <span class="sc-sub" id="dtSub"></span>
+        </div>
+        <div id="dtBody"></div>
+        <p class="sc-note">These are labels inferred from robot positions only. Seconds are a lower bound: both robots must be tracked at the same moment for defense to count. The split into crossing, zone and neutral is provisional. Times are the scoreboard's teleop clock, to check against the video.</p>
+      </section>
+
+      <section class="sc-panel" id="autoPanel">
+        <div class="sc-panel-head">
+          <h2 id="autoTitle">Auto paths</h2>
+          <span class="sc-sub" id="autoSub"></span>
+          <div class="sc-controls">
+            <label id="optMirrorWrap" title="Group a routine with its left/right reflection (same auto run from the other side of the field)"><input type="checkbox" id="optMirror" checked> Group mirrored routines</label>
+            <label title="Off: each path on the side of the field the robot actually drove (red matches on the red side). On: red matches rotated onto the blue side so every match of a team overlays, own alliance wall on the left."><input type="checkbox" id="optCombine"> Combine red + blue on one side</label>
+            <label><input type="checkbox" id="optTicks" checked> 5 s ticks</label>
+            <label><input type="checkbox" id="optUnclustered" checked> ungrouped paths</label>
+          </div>
+        </div>
+        <div class="sc-auto-body">
+          <div class="sc-canvas-wrap" id="autoWrap">
+            <canvas id="autoCanvas"></canvas>
+            <div class="sc-tip" id="autoTip"></div>
+          </div>
+          <div class="sc-list" id="autoList"></div>
+        </div>
+        <p class="sc-note"><span id="autoViewNote"></span> Click a path (or a match in the list) to replay it: a robot marker drives the route at 3× speed. Circle = start, arrow = end of the seen path. Thick line = the routine's most typical match. Paths are kept out of the hub and the trench support blocks; dotted = inferred movement (not seen — e.g. routed around the hub across a gap, or from the starting line to where the robot was first seen); hollow circle = the start was not seen. Click a routine or match to highlight it; click empty field to clear.</p>
+      </section>
+
+      <section class="sc-panel" id="heatPanel" style="display:none">
+        <div class="sc-panel-head">
+          <h2 id="heatTitle">Shift heatmaps</h2>
+          <span class="sc-sub" id="heatSub"></span>
+          <div class="sc-controls">
+            <span class="sc-chips" id="bucketChips"></span>
+            <select class="sc-select" id="heatScale" aria-label="Colour scale">
+              <option value="share">Share of each map's time</option>
+              <option value="row">Seconds, scale per row</option>
+              <option value="global">Seconds, one scale</option>
+            </select>
+            <span class="sc-legend" id="heatLegend"></span>
+          </div>
+        </div>
+        <div id="heatBody"></div>
+        <p class="sc-note" id="heatNote"></p>
+      </section>
+      <div id="fuelRoot" hidden></div>
+    </main>
+  </div>
+</div>
+
+<script src="/static/scouting_fuel.js?v=20261202"></script>
+<script>
+'use strict';
+const PALETTE = ['--cat-1','--cat-2','--cat-3','--cat-4','--cat-5','--cat-6','--cat-7','--cat-8']
+  .map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+const OTHER = getComputedStyle(document.documentElement).getPropertyValue('--cat-other').trim();
+// Sequential blue (dataviz reference ramp), dark end = little time, light end = most.
+const SEQ = ['#1c5cab','#256abf','#2a78d6','#3987e5','#5598e7',
+             '#6da7ec','#86b6ef','#9ec5f4','#b7d3f6','#cde2fb'];
+const BUCKET_LABEL = {auto:'Auto', transition:'Transition', active:'Hub active',
+                      inactive:'Hub inactive', endgame:'Endgame', unknown:'Shift unknown'};
+const BUCKET_HINT = {
+  auto:'Autonomous period', transition:'Teleop start, both hubs active (140–130 s)',
+  active:"Shifts when this team's hub is active", inactive:"Shifts when this team's hub is inactive",
+  endgame:'Last 30 s, both hubs active', unknown:'Shifts 1–4 when TBA auto fuel is tied or missing'};
+const LOW_COVERAGE = 0.5;
+const INFERRED_GAP_S = 1.5;      // a segment spanning a longer observation gap is drawn as inferred
+const INFERRED_DASH = [2, 4];
+// auto replay: match-time speed-up, end hold, drawn robot size
+const PLAY_SPEED = 3, PLAY_HOLD_S = 1.5, ROBOT_M = 0.85;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const S = {
+  events: [], event: null, year: null, metrics: [], teams: [], team: null,
+  field: {},              // year -> {meta, img, grey}
+  auto: null, heat: null, // current envelopes
+  sel: null,              // {type:'cluster', id} | {type:'match', key}
+  combine: false,         // auto map: false = real field sides, true = all on own side
+  anim: null, raf: 0,     // auto replay of the selected match: {key, start}
+  open: new Set(),        // expanded cluster ids
+  buckets: null, hits: [], token: 0,
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = v => v == null ? '—' : `${Math.round(v * 100)}%`;
+const fmtS = v => v == null ? '—' : (v >= 100 ? `${Math.round(v)} s` : `${v.toFixed(1)} s`);
+
+async function pushToRoboRecon() {
+  const btn = $('pushBtn'), eventKey = S.event;
+  if (!eventKey) return;
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    const r = await fetch(`/api/scouting/${encodeURIComponent(eventKey)}/push-roborecon?metrics=auto_paths`,
+                          { method: 'POST' });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.detail || `${r.status}`);
+    const res = (body.results || [])[0] || {};
+    btn.textContent = body.ok
+      ? `Sent ✓ (${res.teamsStored ?? 0} teams${res.eventKnown === false ? ', event not in RoboRecon yet' : ''})`
+      : `Rejected: ${(res.errors || []).join('; ') || 'see server log'}`;
+  } catch (e) {
+    btn.textContent = `Send failed: ${e.message}`;
+  } finally {
+    if (S.event === eventKey) setTimeout(() => { btn.disabled = false; }, 1500);
+  }
+}
+
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) {
+    let msg = `${r.status}`;
+    try { msg = (await r.json()).detail || msg; } catch (_) {}
+    throw new Error(msg);
+  }
+  return r.json();
+}
+
+function matchLabel(m) {
+  const lvl = (m.comp_level || '').toLowerCase();
+  if (lvl === 'qm') return `Q${m.match_number}`;
+  if (!lvl || lvl === 'unknown') return (m.match_key || '').split('_').pop();
+  return `${lvl.toUpperCase()}${m.set_number}-${m.match_number}`;
+}
+function allianceChip(m) {
+  if (!m.alliance) return '';
+  const a = m.alliance === 'red' ? 'red' : 'blue';
+  return `<span class="sc-all ${a}">${a === 'red' ? 'Red' : 'Blue'}${m.station ? ' ' + m.station : ''}</span>`;
+}
+function setURL() {
+  const q = new URLSearchParams();
+  if (S.event) q.set('event', S.event);
+  if (S.team) q.set('team', S.team);
+  history.replaceState(null, '', `${location.pathname}?${q}`);
+}
+
+// ------------------------------------------------------------------ field image
+async function loadField(year) {
+  if (S.field[year]) return S.field[year];
+  let meta = null, img = null;
+  try {
+    meta = await getJSON(`/api/scouting/field-image/${year}/meta`);
+    img = await new Promise((res) => {
+      const im = new Image();
+      im.onload = () => res(im); im.onerror = () => res(null);
+      im.src = meta.url;
+    });
+  } catch (_) { meta = null; }
+  let grey = null;
+  if (meta && img) {   // dim greyscale copy of just the field rectangle, for the heatmaps
+    const [x0, y0] = meta.field_top_left_px, [x1, y1] = meta.field_bottom_right_px;
+    grey = document.createElement('canvas');
+    grey.width = Math.round(x1 - x0); grey.height = Math.round(y1 - y0);
+    const g = grey.getContext('2d');
+    g.filter = 'grayscale(1) brightness(0.55) contrast(0.9)';
+    g.drawImage(img, x0, y0, x1 - x0, y1 - y0, 0, 0, grey.width, grey.height);
+    g.filter = 'none';
+  }
+  return (S.field[year] = {meta, img, grey});
+}
+
+// Field metres (alliance perspective, x right / y up) <-> canvas px.
+// crop = the image-pixel rectangle shown; without an image a synthetic one.
+function makeMapper(field, L, W, cssW, margin) {
+  let tl, br;
+  if (field.meta) { tl = field.meta.field_top_left_px; br = field.meta.field_bottom_right_px; }
+  else { tl = [0, 0]; br = [L * 100, W * 100]; }
+  const fw = br[0] - tl[0], fh = br[1] - tl[1], m = fw * margin;
+  const crop = {x: tl[0] - m, y: tl[1] - m, w: fw + 2 * m, h: fh + 2 * m};
+  if (field.meta && field.meta.image_size) {
+    const [iw, ih] = field.meta.image_size;
+    crop.x = Math.max(0, crop.x); crop.y = Math.max(0, crop.y);
+    crop.w = Math.min(iw - crop.x, crop.w); crop.h = Math.min(ih - crop.y, crop.h);
+  }
+  const k = cssW / crop.w, cssH = crop.h * k;
+  return {
+    crop, k, cssW, cssH, L, W,
+    to(ax, ay) {
+      return [(tl[0] + ax / L * fw - crop.x) * k, (tl[1] + (W - ay) / W * fh - crop.y) * k];
+    },
+    from(cx, cy) {
+      return [((cx / k + crop.x) - tl[0]) / fw * L, W - ((cy / k + crop.y) - tl[1]) / fh * W];
+    },
+  };
+}
+function sizeCanvas(cv, w, h) {
+  const d = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+  cv.style.width = `${w}px`; cv.style.height = `${h}px`;
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  return ctx;
+}
+function fieldDims() {
+  const env = S.auto || S.heat;
+  const fm = (env && env.frame && env.frame.field_m) || (S.field[S.year]?.meta?.field_m) || [16.541, 8.069];
+  return [fm[0], fm[1]];
+}
+
+// ------------------------------------------------------------------ events / teams
+async function init() {
+  try { S.events = await getJSON('/api/scouting/events'); }
+  catch (e) { $('eventStatus').textContent = `Could not load events: ${e.message}`; return; }
+  const sel = $('eventSel');
+  if (!S.events.length) { $('eventStatus').textContent = 'No events with finished replays yet.'; return; }
+  sel.innerHTML = S.events.map(e =>
+    `<option value="${esc(e.event_key)}">${esc(e.event_key)} — ${e.n_matches} match${e.n_matches === 1 ? '' : 'es'}</option>`).join('');
+  const q = new URLSearchParams(location.search);
+  const want = q.get('event');
+  const ev = S.events.find(e => e.event_key === want) || S.events[0];   // most matches first
+  sel.value = ev.event_key;
+  sel.addEventListener('change', () => selectEvent(sel.value, null));
+  await selectEvent(ev.event_key, q.get('team'));
+}
+
+async function selectEvent(eventKey, wantTeam) {
+  const tok = ++S.token, evTok = S.evToken = (S.evToken || 0) + 1;
+  S.event = eventKey; S.team = null; S.auto = S.heat = null; S.sel = null;
+  $('rankPanel').style.display = 'none'; S.rank = {};
+  const ev = S.events.find(e => e.event_key === eventKey) || {};
+  S.year = ev.year;
+  $('eventStatus').textContent = 'Loading replays…';
+  $('teamList').innerHTML = '';
+  $('exportLink').href = `/api/scouting/${encodeURIComponent(eventKey)}/export`;
+  $('exportLink').style.display = '';
+  $('pushBtn').style.display = '';
+  $('pushBtn').disabled = false;
+  $('pushBtn').textContent = 'Send paths to RoboRecon';
+  let info, teams;
+  try {
+    [info, teams] = await Promise.all([
+      getJSON(`/api/scouting/${encodeURIComponent(eventKey)}/metrics`),
+      getJSON(`/api/scouting/${encodeURIComponent(eventKey)}/teams`),
+      loadField(ev.year),
+    ]);
+  } catch (e) {
+    if (tok === S.token) $('eventStatus').textContent = `Could not load ${eventKey}: ${e.message}`;
+    return;
+  }
+  if (tok !== S.token) return;
+  S.metrics = info.metrics.map(m => m.key);
+  S.metricInfo = Object.fromEntries(info.metrics.map(m => [m.key, m]));
+  $('optMirrorWrap').style.display =
+    'mirror_aware' in (S.metricInfo.auto_paths?.default_params || {}) ? '' : 'none';
+  S.teams = teams.teams;
+  const legacy = info.sources.filter(s => s.legacy_labels).length;
+  const parts = [`<b>${info.sources.length}</b> matches analysed`];
+  if (info.skipped.length) {
+    parts.push(`<span title="${esc(info.skipped.map(s => `${s.match_key}: ${s.reason}`).join('\n'))}">${info.skipped.length} skipped</span>`);
+  }
+  if (legacy) parts.push(`${legacy} with legacy labels`);
+  parts.push(`${S.teams.length} teams`);
+  $('eventStatus').innerHTML = parts.join(' · ');
+  $('heatPanel').style.display = S.metrics.includes('shift_heatmap') ? '' : 'none';
+  $('autoPanel').style.display = S.metrics.includes('auto_paths') ? '' : 'none';
+  $('spPanel').style.display = S.metrics.includes('shooting_passing') ? '' : 'none';
+  $('dtPanel').style.display = S.metrics.includes('defense_types') ? '' : 'none';
+  window.FuelUI?.event(eventKey, S.metrics, ev.year);
+  loadRankings(eventKey, evTok);
+  renderTeams();
+  const t = S.teams.find(x => String(x.team_number) === String(wantTeam))
+         || S.teams.find(x => x.n_labelled > 0) || S.teams[0];
+  if (t) selectTeam(t.team_number); else { setURL(); renderAuto(); renderHeat(); renderShootingPassing(); renderDefenseTypes(); }
+}
+
+function renderTeams() {
+  const q = $('teamSearch').value.trim();
+  const list = S.teams.filter(t => !q || String(t.team_number).includes(q));
+  $('teamList').innerHTML = list.map(t => {
+    const cls = ['sc-team', t.team_number === S.team ? 'active' : '', t.n_labelled ? '' : 'unlabelled'].join(' ');
+    const title = `${t.n_matches} match(es) in the analysed replays; seen with a label in ${t.n_labelled}`;
+    return `<button class="${cls}" data-team="${t.team_number}" role="option" aria-selected="${t.team_number === S.team}" title="${title}">
+      <span>${t.team_number}</span><small>${t.n_labelled}/${t.n_matches}</small></button>`;
+  }).join('') || '<div class="sc-empty">No team matches.</div>';
+}
+$('pushBtn').addEventListener('click', pushToRoboRecon);
+$('teamList').addEventListener('click', e => {
+  const b = e.target.closest('.sc-team');
+  if (b) selectTeam(+b.dataset.team);
+});
+$('teamSearch').addEventListener('input', renderTeams);
+$('teamSearch').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const b = $('teamList').querySelector('.sc-team');
+    if (b) selectTeam(+b.dataset.team);
+  }
+});
+
+async function selectTeam(team) {
+  const tok = ++S.token;
+  S.team = team; S.sel = null; S.open = new Set();
+  renderTeams(); setURL();
+  window.FuelUI?.team(team);
+  if ($('rankPanel').style.display !== 'none') renderRankings();
+  if ($('spPanel').style.display !== 'none') renderShootingPassing();
+  if ($('dtPanel').style.display !== 'none') renderDefenseTypes();
+  const active = $('teamList').querySelector('.sc-team.active');
+  if (active) active.scrollIntoView({block: 'nearest'});
+  $('autoTitle').textContent = `Auto paths — ${team}`;
+  $('heatTitle').textContent = `Shift heatmaps — ${team}`;
+  $('spTitle').textContent = `Shooting & passing — ${team}`;
+  $('autoSub').textContent = 'loading…'; $('heatSub').textContent = 'loading…';
+  const ek = encodeURIComponent(S.event);
+  const want = [];
+  want.push(S.metrics.includes('auto_paths')
+    ? fetchAuto(team) : null);
+  want.push(S.metrics.includes('shift_heatmap')
+    ? getJSON(`/api/scouting/${ek}/metric/shift_heatmap?team=${team}`).catch(e => ({error: e.message})) : null);
+  const [auto, heat] = await Promise.all(want);
+  if (tok !== S.token) return;
+  S.auto = auto; S.heat = heat;
+  defaultOpen();
+  if (heat && !heat.error && !S.buckets) S.buckets = new Set(heat.default_buckets || ['active', 'inactive', 'endgame']);
+  renderAuto(); renderHeat();
+}
+
+// ------------------------------------------------------------------ auto paths
+function fetchAuto(team) {
+  const q = new URLSearchParams({team});
+  if ($('optMirrorWrap').style.display !== 'none' && !$('optMirror').checked) q.set('mirror_aware', 'false');
+  return getJSON(`/api/scouting/${encodeURIComponent(S.event)}/metric/auto_paths?${q}`)
+    .catch(e => ({error: e.message}));
+}
+$('optMirror').addEventListener('change', async () => {
+  if (S.team == null) return;
+  const tok = ++S.token, team = S.team;
+  $('autoSub').textContent = 'loading…';
+  const auto = await fetchAuto(team);
+  if (tok !== S.token) return;
+  S.auto = auto; S.sel = null;
+  defaultOpen();
+  renderAuto();
+});
+// Repeated routines start expanded; singletons stay collapsed.
+function defaultOpen() {
+  const p = autoTeam();
+  S.open = new Set(p ? p.clusters.filter(c => c.count > 1).map(c => c.id) : []);
+}
+function autoTeam() {
+  return S.auto && !S.auto.error && S.auto.teams ? S.auto.teams[String(S.team)] : null;
+}
+function clusterColour(p, cid) {
+  const i = p.clusters.findIndex(c => c.id === cid);
+  return i >= 0 && i < PALETTE.length ? PALETTE[i] : OTHER;
+}
+function clusterName(p, cid) {
+  const i = p.clusters.findIndex(c => c.id === cid);
+  return i < 0 ? '?' : (i < 26 ? String.fromCharCode(65 + i) : `#${i + 1}`);
+}
+function isSelected(m) {
+  if (!S.sel) return true;
+  return S.sel.type === 'cluster' ? m.cluster === S.sel.id : m.match_key === S.sel.key;
+}
+
+function renderAuto() {
+  const p = autoTeam(), list = $('autoList');
+  $('autoViewNote').textContent = viewNote();
+  if (S.auto && S.auto.error) {
+    $('autoSub').textContent = ''; list.innerHTML = `<div class="sc-empty">Could not compute: ${esc(S.auto.error)}</div>`;
+  } else if (!p) {
+    $('autoSub').textContent = '';
+    list.innerHTML = `<div class="sc-empty">No auto data for ${esc(S.team ?? '—')} at this event.</div>`;
+  } else {
+    const nRoutines = p.clusters.filter(c => c.count > 1).length;
+    $('autoSub').textContent = `${p.n_matches} match${p.n_matches === 1 ? '' : 'es'} · ${p.n_with_path} with a path · ` +
+      `${p.clusters.length} routine${p.clusters.length === 1 ? '' : 's'}` +
+      (p.clusters.length ? ` (${nRoutines} repeated)` : '');
+    list.innerHTML = autoListHTML(p);
+  }
+  drawAuto();
+}
+
+function matchRowHTML(m, p, opts = {}) {
+  const badges = [];
+  if (m.mirrored === true) badges.push(`<span class="sc-badge" title="Left/right reflection of this routine's typical match (drawn as seen, not flipped)">mirrored</span>`);
+  if (m.identity_conflict) badges.push(`<span class="sc-badge warn" title="Label share ${pct(m.label_share)}, runner-up ${pct(m.runner_up_share)} — the path may mix two robots">ID conflict</span>`);
+  if (m.coverage != null && m.coverage < LOW_COVERAGE && !opts.muted) badges.push(`<span class="sc-badge serious" title="Path seen for ${pct(m.coverage)} of auto">low coverage</span>`);
+  if (m.legacy_labels) badges.push(`<span class="sc-badge" title="Replay predates window labels (older identity method)">legacy labels</span>`);
+  if (m.source === 'frames') badges.push(`<span class="sc-badge" title="No pipeline auto path for this robot; built from per-frame team labels">from labels</span>`);
+  const firstSeen = firstSeenT(m), off = m.start_offset_m != null ? m.start_offset_m.toFixed(2) : '?';
+  if (m.start_check === 'violation') badges.push(`<span class="sc-badge serious" title="Starts ${off} m from the starting line — a robot must start touching it, so this path is probably another robot">off start line</span>`);
+  else if (m.start_check === 'unseen') badges.push(`<span class="sc-badge" title="First seen at ${fmtS(firstSeen)}">start unseen</span>`);
+  else if (m.start_check === 'inferred') badges.push(`<span class="sc-badge" title="First seen ${fmtS(firstSeen)} in, ${off} m from the line; start placed on the line">start inferred</span>`);
+  const isRep = opts.rep ? `<span class="rep">typical</span>` : '';
+  const sel = S.sel && S.sel.type === 'match' && S.sel.key === m.match_key ? ' sel' : '';
+  const fixes = [m.n_clamped ? `${m.n_clamped} point${m.n_clamped === 1 ? '' : 's'} moved out of the hub / trench blocks` : '',
+                 m.n_detour ? `${m.n_detour} detour waypoint${m.n_detour === 1 ? '' : 's'} added` : ''].filter(Boolean);
+  const covTitle = `label share ${pct(m.label_share)} · ${m.n_samples} samples` + (fixes.length ? ` · ${fixes.join(' · ')}` : '');
+  if (opts.muted) {
+    return `<div class="sc-match muted"><span class="mk">${esc(matchLabel(m))}</span>${allianceChip(m)}<span>${m.n_samples ? `too little seen (${m.n_samples} samples, cov ${pct(m.coverage)})` : 'no auto path seen'}</span>${badges.join('')}</div>`;
+  }
+  return `<button class="sc-match${sel}" data-key="${esc(m.match_key)}" title="${esc(covTitle)}">
+    <span class="mk">${esc(matchLabel(m))}</span>${allianceChip(m)}
+    <span class="cov">cov ${pct(m.coverage)}</span>${isRep}${badges.join('')}</button>`;
+}
+
+function autoListHTML(p) {
+  const byKey = Object.fromEntries(p.matches.map(m => [m.match_key, m]));
+  const out = [];
+  p.clusters.forEach((c, i) => {
+    const open = S.open.has(c.id), sel = S.sel && S.sel.type === 'cluster' && S.sel.id === c.id;
+    const spread = c.count > 1 ? ` · spread ${c.mean_spread_m.toFixed(2)} m` : '';
+    const dur = c.duration_s != null ? ` · ${c.duration_s.toFixed(1)} s` : '';
+    const members = c.members.map(k => byKey[k]).filter(Boolean)
+      .map(m => matchRowHTML(m, p, {rep: c.count > 1 && m.match_key === c.representative})).join('');
+    out.push(`<div class="sc-group${open ? ' open' : ''}${sel ? ' sel' : ''}" data-cluster="${c.id}">
+      <button class="sc-group-head" data-cluster="${c.id}">
+        <span class="sc-swatch" style="background:${clusterColour(p, c.id)}"></span>
+        <span><b>Routine ${clusterName(p, c.id)}</b> — ${c.count} match${c.count === 1 ? '' : 'es'}${c.n_mirrored ? ` (${c.n_mirrored} mirrored)` : ''}<span class="sc-meta">${spread}${dur}</span></span>
+        <span class="sc-caret">▶</span>
+      </button>
+      <div class="sc-group-body">${members}</div></div>`);
+  });
+  const loose = p.matches.filter(m => m.cluster == null && (m.points || []).length >= 2);
+  if (loose.length) {
+    out.push(`<div class="sc-section-label" title="Paths too short or overlapping too little in time to compare with the others, or starting off the starting line (probably another robot)">
+      <span class="sc-swatch dashed" style="display:inline-block;vertical-align:middle;margin-right:0.35rem"></span>Not grouped</div>`);
+    out.push(loose.map(m => matchRowHTML(m, p)).join(''));
+  }
+  const none = p.matches.filter(m => (m.points || []).length < 2);
+  if (none.length) {
+    out.push(`<div class="sc-section-label">No path seen</div>`);
+    out.push(none.map(m => matchRowHTML(m, p, {muted: true})).join(''));
+  }
+  return out.join('') || '<div class="sc-empty">No matches.</div>';
+}
+
+$('autoList').addEventListener('click', e => {
+  const head = e.target.closest('.sc-group-head');
+  if (head) {
+    const id = +head.dataset.cluster;
+    const already = S.sel && S.sel.type === 'cluster' && S.sel.id === id;
+    if (e.target.closest('.sc-caret')) {
+      S.open.has(id) ? S.open.delete(id) : S.open.add(id);
+    } else {
+      S.sel = already ? null : {type: 'cluster', id};
+      if (!already) S.open.add(id);
+    }
+    renderAuto(); return;
+  }
+  const row = e.target.closest('.sc-match[data-key]');
+  if (row) {
+    const key = row.dataset.key;
+    S.sel = S.sel && S.sel.type === 'match' && S.sel.key === key ? null : {type: 'match', key};
+    renderAuto();
+  }
+});
+$('optTicks').addEventListener('change', drawAuto);
+try { S.combine = localStorage.getItem('scouting.autoCombine') === '1'; } catch (_) {}
+$('optCombine').checked = S.combine;
+$('optCombine').addEventListener('change', e => {
+  S.combine = e.target.checked;
+  try { localStorage.setItem('scouting.autoCombine', S.combine ? '1' : '0'); } catch (_) {}
+  renderAuto();
+});
+reducedMotion.addEventListener?.('change', drawAuto);
+$('optUnclustered').addEventListener('change', drawAuto);
+
+function drawBackground(ctx, field, mp) {
+  ctx.fillStyle = '#0a0e1a';
+  ctx.fillRect(0, 0, mp.cssW, mp.cssH);
+  if (field.img) {
+    const c = mp.crop;
+    ctx.globalAlpha = 0.6;
+    ctx.drawImage(field.img, c.x, c.y, c.w, c.h, 0, 0, mp.cssW, mp.cssH);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(10,14,26,0.35)';
+    ctx.fillRect(0, 0, mp.cssW, mp.cssH);
+  } else {
+    const [x0, y0] = mp.to(0, mp.W), [x1, y1] = mp.to(mp.L, 0);
+    ctx.strokeStyle = '#3a4566'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo((x0 + x1) / 2, y0); ctx.lineTo((x0 + x1) / 2, y1); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+// Two views: FIELD (absolute coords, red autos on the red side, the default)
+// and COMBINED (`points` = alliance perspective, every match on the own-wall
+// side). Same times / point kinds in both, so hover + ticks work in either.
+function fieldPts(m) { return S.combine ? m.points : (m.points_field || m.points); }
+function viewNote() {
+  return S.combine
+    ? `Combined view: every path is drawn as if the team were blue — own alliance wall on the left, opponents on the right (red matches are ${S.auto?.frame?.symmetry === 'mirror' ? 'mirrored end-to-end' : 'rotated 180°'} onto this side).`
+    : 'Field view: each path is drawn where the robot actually drove — blue-alliance matches on the blue (left) side, red-alliance matches on the red (right) side. Routines are still grouped across both alliances, so one routine can appear on both sides.';
+}
+
+// Time of the first OBSERVED point (an inferred start sits at t=0 before it).
+function firstSeenT(m) {
+  const kinds = m.point_kinds || [], pts = m.points || [];
+  const i = kinds.findIndex(k => k === 's' || k === 'c');
+  return i >= 0 ? pts[i][0] : (pts.length ? pts[0][0] : null);
+}
+// Segment i-1 -> i is inferred (not seen) when it touches an inserted point
+// (detour waypoint / inferred start) or spans an observation gap.
+function segInferred(m, i) {
+  const k = m.point_kinds || [], pts = m.points;
+  return 'di'.includes(k[i - 1] || 's') || 'di'.includes(k[i] || 's')
+    || pts[i][0] - pts[i - 1][0] > INFERRED_GAP_S;
+}
+// Runs of consecutive segments with the same seen / inferred state.
+function segmentRuns(m) {
+  const runs = [];
+  for (let i = 1; i < m.points.length; i++) {
+    const inf = segInferred(m, i), last = runs[runs.length - 1];
+    if (last && last.inferred === inf) last.to = i;
+    else runs.push({inferred: inf, from: i - 1, to: i});
+  }
+  return runs;
+}
+
+function pathStyle(m, p) {
+  const c = m.cluster != null ? p.clusters.find(x => x.id === m.cluster) : null;
+  const rep = c && (c.representative === m.match_key);
+  const colour = c ? clusterColour(p, c.id) : OTHER;
+  const sel = isSelected(m), focused = S.sel && sel;
+  let width = c ? (rep ? 3.5 : 1.75) : 1.5, alpha = c ? (rep ? 1 : 0.6) : 0.65;
+  if (focused) { width += 1; alpha = 1; }
+  if (!sel) alpha = 0.12;
+  // while replaying, the full route is a faint guide under the growing trail
+  if (S.anim && S.anim.key === m.match_key) alpha = 0.35;
+  return {colour, width, alpha, dash: c ? [] : [6, 5], rep, sel, cluster: c, focused};
+}
+
+function interpAt(pts, t) {
+  for (let i = 1; i < pts.length; i++) {
+    if (pts[i][0] >= t) {
+      const [t0, x0, y0] = pts[i - 1], [t1, x1, y1] = pts[i];
+      if (t0 > t) return null;
+      if (t1 - t0 > 1.5) return null;          // don't draw a tick inside a gap
+      const f = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
+      return [x0 + f * (x1 - x0), y0 + f * (y1 - y0)];
+    }
+  }
+  return null;
+}
+
+function drawArrow(ctx, pts, mp, size, colour) {
+  const [, ex, ey] = pts[pts.length - 1];
+  let j = pts.length - 2;
+  while (j > 0 && Math.hypot(pts[j][1] - ex, pts[j][2] - ey) < 0.3) j--;
+  const [x1, y1] = mp.to(ex, ey), [x0, y0] = mp.to(pts[j][1], pts[j][2]);
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  ctx.beginPath();
+  ctx.moveTo(x1 + Math.cos(a) * size, y1 + Math.sin(a) * size);
+  ctx.lineTo(x1 + Math.cos(a + 2.5) * size, y1 + Math.sin(a + 2.5) * size);
+  ctx.lineTo(x1 + Math.cos(a - 2.5) * size, y1 + Math.sin(a - 2.5) * size);
+  ctx.closePath();
+  ctx.fillStyle = colour; ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(10,14,26,0.9)'; ctx.stroke();
+}
+
+function drawAuto() {
+  const cv = $('autoCanvas'), wrap = $('autoWrap');
+  const field = S.field[S.year] || {};
+  const [L, W] = fieldDims();
+  const cssW = Math.max(280, wrap.clientWidth);
+  const mp = makeMapper(field, L, W, cssW, 0.02);
+  const ctx = sizeCanvas(cv, cssW, mp.cssH);
+  drawBackground(ctx, field, mp);
+  // own / opponent wall labels
+  ctx.font = '600 11px Inter, system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(232,234,240,0.85)';
+  ctx.textBaseline = 'top';
+  const [wx] = mp.to(0, 0), [ox] = mp.to(L, 0);
+  if (S.combine) {
+    ctx.textAlign = 'left'; ctx.fillText('◀ OWN WALL', wx + 4, 4);
+    ctx.textAlign = 'right'; ctx.fillText('OPPONENT WALL ▶', ox - 4, 4);
+  } else {
+    ctx.textAlign = 'left'; ctx.fillStyle = '#7aa7ff'; ctx.fillText('◀ BLUE WALL', wx + 4, 4);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#ff7a7a'; ctx.fillText('RED WALL ▶', ox - 4, 4);
+  }
+  S.hits = [];
+  const p = autoTeam();
+  if (!p) return;
+  const showLoose = $('optUnclustered').checked, ticks = $('optTicks').checked;
+  const drawn = p.matches
+    .filter(m => (m.points || []).length >= 2 && (m.cluster != null || showLoose
+             || (S.sel && S.sel.type === 'match' && S.sel.key === m.match_key)))
+    .map(m => ({m, st: pathStyle(m, p)}));
+  // painter's order: dimmed, ungrouped, members, typical, then the focused ones
+  const rank = ({st}) => (st.sel ? 10 : 0) + (st.cluster ? (st.rep ? 3 : 2) : 1);
+  drawn.sort((a, b) => rank(a) - rank(b));
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (const {m, st} of drawn) {
+    const fp = fieldPts(m), cp = fp.map(([, x, y]) => mp.to(x, y));
+    const runs = segmentRuns(m);
+    const strokeRuns = () => {     // seen runs in the path's dash, inferred runs dotted
+      for (const r of runs) {
+        ctx.setLineDash(r.inferred ? INFERRED_DASH : st.dash);
+        ctx.beginPath(); ctx.moveTo(...cp[r.from]);
+        for (let i = r.from + 1; i <= r.to; i++) ctx.lineTo(...cp[i]);
+        ctx.stroke();
+      }
+    };
+    // surface halo keeps lines legible over the field art
+    ctx.globalAlpha = st.alpha * 0.8;
+    ctx.strokeStyle = 'rgba(10,14,26,0.85)'; ctx.lineWidth = st.width + 2.5;
+    strokeRuns();
+    ctx.globalAlpha = st.alpha;
+    ctx.strokeStyle = st.colour; ctx.lineWidth = st.width;
+    strokeRuns();
+    ctx.setLineDash([]);
+    if (st.sel && (st.rep || st.focused || !S.sel || !st.cluster)) {
+      const big = st.rep || st.focused;
+      const [sx, sy] = cp[0];
+      ctx.beginPath(); ctx.arc(sx, sy, big ? 5.5 : 3.5, 0, Math.PI * 2);
+      if (m.start_check === 'unseen') {        // hollow: the start was not seen
+        ctx.fillStyle = 'rgba(10,14,26,0.9)'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = st.colour; ctx.stroke();
+      } else {
+        ctx.fillStyle = st.colour; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(10,14,26,0.9)'; ctx.stroke();
+      }
+      drawArrow(ctx, fp, mp, big ? 9 : 6, st.colour);
+      if (st.rep) {            // direct label: routine letter at the start
+        ctx.font = '700 12px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,14,26,0.9)';
+        const lbl = clusterName(p, st.cluster.id);
+        ctx.strokeText(lbl, sx - 8, sy - 8); ctx.fillStyle = '#e8eaf0'; ctx.fillText(lbl, sx - 8, sy - 8);
+      }
+      if (ticks && (st.rep || st.focused)) drawTicks(ctx, fp, mp, st.colour);
+    }
+    ctx.globalAlpha = 1;
+    S.hits.push({m, cp, st});
+  }
+  const playing = drawn.find(({m}) => S.anim && S.anim.key === m.match_key);
+  if (playing) drawPlayback(ctx, playing.m, playing.st, mp, performance.now());
+  S.mapper = mp;
+  syncAnim();
+}
+
+// ---- replay of the selected match ------------------------------------------
+// The selected match's route is replayed in match time (linear: the marker's
+// speed IS the robot's speed, 3x real time), then held 1.5 s and looped.
+// prefers-reduced-motion: no replay, the static highlighted path stays.
+
+function syncAnim() {
+  const key = S.sel && S.sel.type === 'match' && !reducedMotion.matches
+    && $('autoPanel').style.display !== 'none' ? S.sel.key : null;
+  const m = key && autoTeam()?.matches.find(x => x.match_key === key);
+  if (!m || (m.points || []).length < 2) { S.anim = null; return; }
+  if (!S.anim || S.anim.key !== key) S.anim = {key, start: performance.now()};
+  if (!S.raf) S.raf = requestAnimationFrame(() => { S.raf = 0; if (S.anim) drawAuto(); });
+}
+
+function posAt(pts, t) {          // [x, y, segment index] at match time t (clamped)
+  if (t <= pts[0][0]) return [pts[0][1], pts[0][2], 1];
+  for (let i = 1; i < pts.length; i++) {
+    if (pts[i][0] >= t) {
+      const [t0, x0, y0] = pts[i - 1], [t1, x1, y1] = pts[i];
+      const f = t1 > t0 ? (t - t0) / (t1 - t0) : 1;
+      return [x0 + f * (x1 - x0), y0 + f * (y1 - y0), i];
+    }
+  }
+  const e = pts[pts.length - 1];
+  return [e[1], e[2], pts.length - 1];
+}
+
+function drawPlayback(ctx, m, st, mp, now) {
+  const pts = fieldPts(m), tS = pts[0][0], tE = pts[pts.length - 1][0];
+  const runS = Math.max(0.01, (tE - tS) / PLAY_SPEED);
+  const el = ((now - S.anim.start) / 1000) % (runS + PLAY_HOLD_S);
+  const t = tS + Math.min(el, runS) * PLAY_SPEED;
+  const [px, py, seg] = posAt(pts, t);
+  // trail: start .. now, seen segments solid, inferred dotted
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (const [colour, w] of [['rgba(10,14,26,0.9)', st.width + 4.5], [st.colour, st.width + 1.5]]) {
+    ctx.strokeStyle = colour; ctx.lineWidth = w;
+    for (let i = 1; i <= seg; i++) {
+      const a = pts[i - 1], b = i < seg ? pts[i] : [t, px, py];
+      ctx.setLineDash(segInferred(m, i) ? INFERRED_DASH : []);
+      ctx.beginPath(); ctx.moveTo(...mp.to(a[1], a[2])); ctx.lineTo(...mp.to(b[1], b[2])); ctx.stroke();
+    }
+  }
+  ctx.setLineDash([]);
+  // robot marker, turned to the direction of travel (kept while stopped)
+  const [ax, ay] = posAt(pts, t - 0.2), [bx, by] = posAt(pts, t + 0.2);
+  if (Math.hypot(bx - ax, by - ay) > 0.05) S.anim.heading = Math.atan2(-(by - ay), bx - ax);
+  const [cx, cy] = mp.to(px, py), pxPerM = mp.to(1, 0)[0] - mp.to(0, 0)[0];
+  const half = Math.max(5, ROBOT_M * pxPerM / 2), unseen = segInferred(m, Math.max(1, seg));
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(S.anim.heading || 0);
+  ctx.beginPath(); ctx.roundRect(-half, -half, 2 * half, 2 * half, half * 0.25);
+  ctx.fillStyle = unseen ? 'rgba(10,14,26,0.85)' : st.colour; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = unseen ? st.colour : '#e8eaf0'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(half * 0.9, 0); ctx.lineTo(half * 0.2, -half * 0.45); ctx.lineTo(half * 0.2, half * 0.45);
+  ctx.closePath(); ctx.fillStyle = unseen ? st.colour : '#0a0e1a'; ctx.fill();   // front
+  ctx.restore();
+  const lbl = `${t.toFixed(1)} s${unseen ? ' (not seen)' : ''}`;
+  ctx.font = '700 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,14,26,0.9)';
+  ctx.strokeText(lbl, cx + half + 4, cy - half); ctx.fillStyle = '#e8eaf0'; ctx.fillText(lbl, cx + half + 4, cy - half);
+}
+
+function drawTicks(ctx, pts, mp, colour) {
+  const tEnd = pts[pts.length - 1][0];
+  ctx.font = '600 10px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  for (let t = 5; t < tEnd; t += 5) {
+    const q = interpAt(pts, t);
+    if (!q) continue;
+    const [x, y] = mp.to(q[0], q[1]);
+    ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = '#e8eaf0'; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = colour; ctx.stroke();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,14,26,0.9)';
+    ctx.strokeText(`${t}s`, x + 4, y - 3);
+    ctx.fillStyle = '#e8eaf0'; ctx.fillText(`${t}s`, x + 4, y - 3);
+  }
+}
+
+function nearestPath(cx, cy) {
+  let best = null, bestD = 9;
+  for (const h of S.hits) {
+    if (S.sel && !h.st.sel) continue;
+    for (let i = 1; i < h.cp.length; i++) {
+      const [x0, y0] = h.cp[i - 1], [x1, y1] = h.cp[i];
+      const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy;
+      const f = L2 ? Math.max(0, Math.min(1, ((cx - x0) * dx + (cy - y0) * dy) / L2)) : 0;
+      const d = Math.hypot(cx - x0 - f * dx, cy - y0 - f * dy);
+      if (d < bestD) { bestD = d; best = {h, i, f}; }
+    }
+  }
+  return best;
+}
+$('autoCanvas').addEventListener('mousemove', e => {
+  const r = e.currentTarget.getBoundingClientRect(), cx = e.clientX - r.left, cy = e.clientY - r.top;
+  const tip = $('autoTip'), hit = nearestPath(cx, cy), p = autoTeam();
+  e.currentTarget.style.cursor = hit ? 'pointer' : 'default';
+  if (!hit || !p) { tip.style.display = 'none'; return; }
+  const m = hit.h.m, pts = m.points;
+  const t = pts[hit.i - 1][0] + hit.f * (pts[hit.i][0] - pts[hit.i - 1][0]);
+  const routine = m.cluster != null ? `Routine ${clusterName(p, m.cluster)}${m.mirrored ? ' (mirrored)' : ''}` : 'not grouped';
+  const off = m.start_offset_m != null ? m.start_offset_m.toFixed(2) : '?';
+  const start = m.start_check === 'unseen' ? `first seen at ${fmtS(firstSeenT(m))}`
+    : m.start_check === 'inferred' ? `start inferred (first seen ${fmtS(firstSeenT(m))} in, ${off} m from the line)`
+    : m.start_check === 'violation' ? `starts ${off} m from the starting line — probably another robot` : '';
+  tip.innerHTML = `<b>${esc(matchLabel(m))}</b> · ${m.alliance === 'red' ? 'Red' : 'Blue'} ${m.station ?? ''} · ${routine}<br>` +
+    `t = ${t.toFixed(1)} s${segInferred(m, hit.i) ? ' (inferred, not seen)' : ''} · coverage ${pct(m.coverage)} · label share ${pct(m.label_share)}` +
+    (start ? `<br>${esc(start)}` : '');
+  tip.style.display = 'block';
+  const wrapW = $('autoWrap').clientWidth;
+  tip.style.left = `${Math.min(cx + 12, wrapW - tip.offsetWidth - 4)}px`;
+  tip.style.top = `${cy + 14}px`;
+});
+$('autoCanvas').addEventListener('mouseleave', () => { $('autoTip').style.display = 'none'; });
+$('autoCanvas').addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  const hit = nearestPath(e.clientX - r.left, e.clientY - r.top);
+  if (hit) {
+    const key = hit.h.m.match_key;
+    S.sel = S.sel && S.sel.type === 'match' && S.sel.key === key ? null : {type: 'match', key};
+    if (hit.h.m.cluster != null) S.open.add(hit.h.m.cluster);
+  } else S.sel = null;
+  renderAuto();
+});
+
+// ------------------------------------------------------------------ shift heatmap
+function heatTeam() {
+  return S.heat && !S.heat.error && S.heat.teams ? S.heat.teams[String(S.team)] : null;
+}
+const bucketSeconds = b => (b && (b.seconds ?? b.seconds_total)) || 0;
+
+function renderBucketChips() {
+  const h = S.heat;
+  const all = (h && h.buckets) || Object.keys(BUCKET_LABEL);
+  $('bucketChips').innerHTML = all.map(b =>
+    `<button class="sc-chip${S.buckets && S.buckets.has(b) ? ' on' : ''}" data-b="${b}" title="${esc(BUCKET_HINT[b] || '')}"
+       aria-pressed="${!!(S.buckets && S.buckets.has(b))}">${esc(BUCKET_LABEL[b] || b)}</button>`).join('');
+}
+$('bucketChips').addEventListener('click', e => {
+  const c = e.target.closest('.sc-chip');
+  if (!c) return;
+  const b = c.dataset.b;
+  if (!S.buckets) S.buckets = new Set();
+  S.buckets.has(b) ? S.buckets.delete(b) : S.buckets.add(b);
+  renderHeat();
+});
+$('heatScale').addEventListener('change', renderHeat);
+
+function seqColour(t) {
+  return SEQ[Math.max(0, Math.min(SEQ.length - 1, Math.round(t * (SEQ.length - 1))))];
+}
+
+function renderHeat() {
+  const body = $('heatBody');
+  if (!S.metrics.includes('shift_heatmap')) return;
+  renderBucketChips();
+  const h = S.heat, tm = heatTeam();
+  $('heatLegend').innerHTML = '';
+  if (h && h.error) { $('heatSub').textContent = ''; body.innerHTML = `<div class="sc-empty">Could not compute: ${esc(h.error)}</div>`; return; }
+  if (!tm) { $('heatSub').textContent = ''; body.innerHTML = `<div class="sc-empty">No heatmap data for ${esc(S.team ?? '—')} at this event.</div>`; $('heatNote').textContent = ''; return; }
+  const order = (h.buckets || Object.keys(BUCKET_LABEL)).filter(b => S.buckets && S.buckets.has(b));
+  const rows = ['all', ...['1', '2', '3'].filter(s => (tm.matches_by_station?.[s] || 0) > 0 && tm.by_station[s])];
+  $('heatSub').textContent = `${tm.n_matches} match${tm.n_matches === 1 ? '' : 'es'} · ` +
+    ['1', '2', '3'].map(s => `station ${s}: ${tm.matches_by_station?.[s] || 0}`).join(', ');
+  if (!order.length) { body.innerHTML = '<div class="sc-empty">Pick at least one shift above.</div>'; return; }
+
+  const mode = $('heatScale').value;
+  // value of a cell under the chosen scale, and the scale max (per row or global)
+  const val = (bk, s) => mode === 'share' ? (bucketSeconds(bk) > 0 ? s / bucketSeconds(bk) : 0) : s;
+  // Scale top = 98th percentile of the cell values in scope, so one parked-robot
+  // (or mislabelled) cell doesn't wash every other cell out; cells above it saturate.
+  const robustMax = vs => {
+    if (!vs.length) return 0;
+    vs.sort((x, y) => x - y);
+    return vs[Math.min(vs.length - 1, Math.floor(0.98 * (vs.length - 1)))];
+  };
+  const rowMax = {}, allVals = [];
+  for (const r of rows) {
+    const vs = [];
+    for (const b of order) {
+      const bk = tm.by_station[r]?.[b];
+      for (const [, , s] of (bk?.cells || [])) { const v = val(bk, s); if (v > 0) vs.push(v); }
+    }
+    allVals.push(...vs);
+    rowMax[r] = robustMax(vs);
+  }
+  const globalMax = robustMax(allVals);
+  const scaleMax = r => (mode === 'row' ? rowMax[r] : globalMax) || 1;
+  const fmtV = v => mode === 'share' ? `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%` : fmtS(v);
+
+  // legend: sqrt scale, so the midpoint label is max/4
+  const grad = `linear-gradient(90deg, ${SEQ.join(',')})`;
+  const legendMax = mode === 'row' ? '≥ row top' : `≥ ${fmtV(globalMax)}`;
+  $('heatLegend').innerHTML = `<span>0</span><span class="bar" style="background:${grad}"></span><span>${legendMax}</span>`;
+  $('heatLegend').title = 'Square-root colour scale (the middle of the bar is a quarter of the top). ' +
+    'The top is the 98th percentile of cell values; cells above it show at full colour.';
+
+  const cols = `minmax(64px, 84px) repeat(${order.length}, minmax(0, 1fr))`;
+  const cov = tm.coverage || {};
+  let html = `<div class="sc-heat-grid" style="grid-template-columns:${cols}"><div></div>`;
+  html += order.map(b => `<div class="sc-heat-colhead" title="${esc(BUCKET_HINT[b] || '')}">${esc(BUCKET_LABEL[b] || b)}
+    <small>coverage ${cov[b] == null ? 'n/a' : pct(cov[b])}</small></div>`).join('');
+  for (const r of rows) {
+    const n = r === 'all' ? tm.n_matches : (tm.matches_by_station?.[r] || 0);
+    const rmax = mode === 'row' ? `<small>top ${fmtV(rowMax[r])}</small>` : '';
+    html += `<div class="sc-heat-rowhead">${r === 'all' ? 'All stations' : `Station ${r}`}<small>${n} match${n === 1 ? '' : 'es'}</small>${rmax}</div>`;
+    for (const b of order) {
+      const bk = tm.by_station[r]?.[b], sm = bk?.summary || {}, secs = bucketSeconds(bk);
+      const cap = secs > 0
+        ? `<b>${fmtS(secs)}</b> · own ${pct(sm.own_zone_frac)} · neutral ${pct(sm.neutral_zone_frac)} · opp ${pct(sm.opp_zone_frac)}`
+        : 'no samples';
+      html += `<div class="sc-heat-cell"><canvas data-row="${r}" data-b="${b}"></canvas>
+        <div class="sc-heat-cap">${cap}</div></div>`;
+    }
+  }
+  html += '</div>';
+  html += perMatchTable(tm, order);
+  body.innerHTML = html;
+  body.querySelectorAll('canvas').forEach(cv => {
+    const r = cv.dataset.row, b = cv.dataset.b;
+    drawMini(cv, tm.by_station[r]?.[b], r, val, scaleMax(r), fmtV);
+  });
+  const layout = h.station_layout || {};
+  $('heatNote').innerHTML =
+    `Own alliance wall on the left of every map (alliance perspective, red matches ${h.frame?.symmetry === 'mirror' ? 'mirrored' : 'rotated 180°'}). Dashed lines = zone boundaries (own Alliance Zone | Neutral Zone | opponent's Alliance Zone, at the hubs' near faces; bumps, trenches and hubs count as Neutral). Colour = time spent in each ${h.grid?.cell_m ?? 0.5} m cell, ` +
+    (mode === 'share' ? "as a share of that map's total, on one scale across maps" : mode === 'row' ? 'in seconds, scaled per row' : 'in seconds, one scale for all maps') +
+    `; square-root scale topped at the 98th percentile cell. Coverage = labelled seconds ÷ seconds the team was on the field in that shift — low coverage means a sparse map, not a parked robot. ` +
+    `Hub active/inactive comes from TBA auto fuel; ties or missing data go to "Shift unknown". ` +
+    `Station markers 1/2/3 on the wall (${['1', '2', '3'].map(s => `${s} ${layout[s] || '?'}`).join(', ')}): <b>station marker positions unverified</b>.`;
+}
+
+function perMatchTable(tm, order) {
+  if (!tm.matches || !tm.matches.length) return '';
+  const head = `<tr><th>Match</th><th>Station</th><th>Auto winner</th>${order.map(b => `<th>${esc(BUCKET_LABEL[b] || b)}</th>`).join('')}</tr>`;
+  const rows = tm.matches.map(m => `<tr><td>${esc(matchLabel(m))} ${allianceChip(m)}</td><td>${m.station ?? '—'}</td>
+    <td>${m.auto_winner ? esc(m.auto_winner) : 'tie / n/a'}</td>
+    ${order.map(b => `<td>${fmtS(m.seconds?.[b] ?? 0)}</td>`).join('')}</tr>`).join('');
+  return `<details class="sc-details"><summary>Seconds per match</summary><table class="sc-table">${head}${rows}</table></details>`;
+}
+
+function drawMini(cv, bk, row, val, max, fmtV) {
+  const field = S.field[S.year] || {};
+  const g = S.heat.grid || {};
+  const [L, W] = g.field_m || fieldDims();
+  const cssW = Math.max(120, cv.parentElement.clientWidth);
+  const mp = makeMapper(field, L, W, cssW, 0);
+  const ctx = sizeCanvas(cv, cssW, mp.cssH);
+  ctx.fillStyle = '#10141f'; ctx.fillRect(0, 0, mp.cssW, mp.cssH);
+  if (field.grey) ctx.drawImage(field.grey, 0, 0, mp.cssW, mp.cssH);
+  // zone boundaries: own ALLIANCE ZONE | NEUTRAL ZONE | opponent's ALLIANCE ZONE
+  const z = S.heat.zones || {own_max_x: L / 3, opp_min_x: 2 * L / 3};
+  ctx.strokeStyle = 'rgba(232,234,240,0.35)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+  for (const zx of [z.own_max_x, z.opp_min_x]) {
+    const [hx] = mp.to(zx, 0);
+    ctx.beginPath(); ctx.moveTo(hx, 0); ctx.lineTo(hx, mp.cssH); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  const cell = g.cell_m || 0.5;
+  const cells = bk?.cells || [];
+  for (const [ix, iy, s] of cells) {
+    const v = val(bk, s);
+    if (v <= 0) continue;
+    const t = Math.sqrt(Math.min(1, v / max));
+    const [x0, y0] = mp.to(ix * cell, Math.min(W, (iy + 1) * cell));
+    const [x1, y1] = mp.to(Math.min(L, (ix + 1) * cell), iy * cell);
+    ctx.globalAlpha = 0.6 + 0.4 * t;
+    ctx.fillStyle = seqColour(t);
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  }
+  ctx.globalAlpha = 1;
+  // own wall + station markers
+  const [wx] = mp.to(0, 0);
+  ctx.fillStyle = 'rgba(232,234,240,0.55)'; ctx.fillRect(wx, 0, 3, mp.cssH);
+  const layout = S.heat.station_layout || {};
+  const yFor = {high: W * 5 / 6, mid: W / 2, low: W / 6};
+  ctx.font = '700 9px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const s of ['1', '2', '3']) {
+    const pos = yFor[layout[s]];
+    if (pos == null) continue;
+    const [, y] = mp.to(0, pos), on = s === row;
+    ctx.beginPath(); ctx.arc(wx + 8, y, 6.5, 0, Math.PI * 2);
+    ctx.fillStyle = on ? '#e8eaf0' : 'rgba(10,14,26,0.85)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = on ? '#e8eaf0' : 'rgba(232,234,240,0.6)'; ctx.stroke();
+    ctx.fillStyle = on ? '#0a0e1a' : 'rgba(232,234,240,0.85)'; ctx.fillText(s, wx + 8, y + 0.5);
+  }
+  // hover readout
+  cv.onmousemove = e => {
+    const r = cv.getBoundingClientRect();
+    const [fx, fy] = mp.from(e.clientX - r.left, e.clientY - r.top);
+    const ix = Math.floor(fx / cell), iy = Math.floor(fy / cell);
+    const hit = cells.find(c => c[0] === ix && c[1] === iy);
+    cv.title = hit
+      ? `x ${(ix * cell).toFixed(1)}–${((ix + 1) * cell).toFixed(1)} m, y ${(iy * cell).toFixed(1)}–${((iy + 1) * cell).toFixed(1)} m: ` +
+        `${fmtS(hit[2])} (${(100 * hit[2] / (bucketSeconds(bk) || 1)).toFixed(1)}% of this map)`
+      : `x ${fx.toFixed(1)} m, y ${fy.toFixed(1)} m: no time`;
+  };
+}
+
+// ------------------------------------------------------------------ team rankings
+// Event-wide tables, one envelope per metric fetched once per event. Rows sort
+// by the metric's rank; headers re-sort; clicking a row selects that team.
+const num = (v, d = 2) => v == null ? '—' : Number(v).toFixed(d);
+const clock = v => v == null ? '—' : `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, '0')}`;
+const nMatches = t => `${t.n_counted ?? 0}/${t.n_matches ?? 0}`;
+const COMMON_COLS = [
+  {id: 'n', label: 'Matches', title: 'Counted matches (enough valid tracking) / matches in the lineup',
+   get: t => t.n_counted, show: nMatches},
+  {id: 'cov', label: 'Coverage', title: 'Valid (non-held) tracked seconds ÷ seconds on the field, all lineup matches',
+   get: t => t.coverage, show: t => pct(t.coverage)},
+];
+const fmtSigned = v => v == null ? '—' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1)} s`;
+// the older opponent-side metric's row for a team (shown as columns of the Defense tab)
+const oppSide = t => S.rank.defense?.teams?.[t.team_number] || {};
+const RANK_TABS = [
+  {key: 'shooting_passing', label: 'Shooting & Passing', noCoverage: true, cols: [
+    {id: 'role', label: 'Role', title: 'Derived play style from shooting vs passing volume',
+     get: t => t.role_profile || '', html: true,
+     show: t => `<span class="sc-role ${esc(t.role_profile || 'support')}">${esc(t.role_profile || '—')}</span>`},
+    {id: 'score', label: 'Pts/m', title: 'Rank score: attributed HUB points per match (auto + teleop, TBA-reconciled)',
+     get: t => t.total_points_per_match, show: t => num(t.total_points_per_match, 1), score: true},
+    {id: 'ap', label: 'Auto', title: 'Attributed auto HUB points per match',
+     get: t => t.auto_points_per_match, show: t => num(t.auto_points_per_match, 1)},
+    {id: 'tp', label: 'Teleop', title: 'Attributed teleop HUB points per match',
+     get: t => t.teleop_points_per_match, show: t => num(t.teleop_points_per_match, 1)},
+    {id: 'fr', label: 'Peak fire', title: 'Peak fire rate: most balls launched in a 1 s window, reached at least 5 times in the event (balls/sec)',
+     get: t => t.peak_fire_rate_bps, show: t => t.peak_fire_rate_bps != null ? `${num(t.peak_fire_rate_bps, 0)}/s` : '—'},
+    {id: 'ss', label: 'Shoot s/m', title: 'Visual shooting duration per match',
+     get: t => t.shooting_s_per_match, show: t => fmtS(t.shooting_s_per_match)},
+    {id: 'sb', label: 'Shots/m', title: 'High-Hz counted hub-bound balls per match',
+     get: t => t.shots_counted_per_match, show: t => num(t.shots_counted_per_match, 1)},
+    {id: 'ps', label: 'Pass s/m', title: 'Visual passing / feeding duration per match',
+     get: t => t.passing_s_per_match, show: t => fmtS(t.passing_s_per_match)},
+    {id: 'pb', label: 'Est. fed/m', title: 'Estimated balls fed per match (passing_s × calibrated fire rate)',
+     get: t => t.estimated_balls_fed_per_match, show: t => num(t.estimated_balls_fed_per_match, 1)},
+    {id: 'rng', label: 'Range', title: 'Mean distance from HUB while shooting (metres)',
+     get: t => t.shoot_dist_mean_m, show: t => t.shoot_dist_mean_m != null ? `${num(t.shoot_dist_mean_m, 2)} m` : '—'},
+    {id: 'sh', label: 'Share', title: "Mean share of alliance's HUB score contributed by this robot",
+     get: t => t.alliance_score_share, show: t => pct(t.alliance_score_share)},
+  ]},
+  {key: 'movement', label: 'Movement', cols: [
+    {id: 'score', label: 'Avg speed', title: 'Rank score: average speed over all tracked time = moving share × mean speed while moving (m/s)',
+     get: t => t.avg_speed_mps, show: t => num(t.avg_speed_mps), score: true},
+    {id: 'mf', label: 'Moving %', title: 'Moving seconds ÷ (moving + stationary) seconds, pooled over counted matches',
+     get: t => t.moving_frac, show: t => pct(t.moving_frac)},
+    {id: 'ms', label: 'Moving s/match', title: 'Raw moving seconds per counted match (shrinks with low coverage)',
+     get: t => t.moving_s_per_match, show: t => fmtS(t.moving_s_per_match)},
+    {id: 'ss', label: 'Stopped s/match', title: 'Raw stationary seconds per counted match',
+     get: t => t.stationary_s_per_match, show: t => fmtS(t.stationary_s_per_match)},
+    {id: 'med', label: 'Median m/s', title: 'Median speed while moving', get: t => t.median_moving_mps, show: t => num(t.median_moving_mps)},
+    {id: 'p90', label: 'p90 m/s', title: '90th-percentile speed while moving', get: t => t.p90_moving_mps, show: t => num(t.p90_moving_mps)},
+    {id: 'top', label: 'Top m/s', title: 'Typical top speed: median over matches of the highest speed held for the sustain window',
+     get: t => t.max_sustained_mps, show: t => num(t.max_sustained_mps)},
+    {id: 'tmf', label: 'Teleop moving %', title: 'Moving share in teleop only', get: t => t.teleop?.moving_frac, show: t => pct(t.teleop?.moving_frac)},
+    {id: 'tav', label: 'Teleop avg', title: 'Average speed in teleop only (m/s)', get: t => t.teleop?.avg_speed_mps, show: t => num(t.teleop?.avg_speed_mps)},
+  ]},
+  {key: 'cycles', label: 'Cycles', cols: [
+    {id: 'score', label: 'Cycles/min', title: 'Rank score: teleop cycles per tracked teleop minute, pooled over counted matches',
+     get: t => t.cycles_per_min, show: t => num(t.cycles_per_min), score: true},
+    {id: 'ct', label: 'Teleop/match', title: 'Completed teleop cycles per counted match (raw: undercounts with low coverage)',
+     get: t => t.cycles_teleop_per_match, show: t => num(t.cycles_teleop_per_match, 1)},
+    {id: 'ca', label: 'Auto/match', title: 'Completed auto cycles per counted match', get: t => t.cycles_auto_per_match, show: t => num(t.cycles_auto_per_match, 1)},
+    {id: 'cyc', label: 'Cycle s', title: 'Mean cycle time: neutral-zone entry to the next neutral-zone entry',
+     get: t => t.mean_cycle_s, show: t => fmtS(t.mean_cycle_s)},
+    {id: 'nv', label: 'Neutral visit', title: 'Mean seconds in the neutral zone per counted visit', get: t => t.mean_neutral_visit_s, show: t => fmtS(t.mean_neutral_visit_s)},
+    {id: 'ov', label: 'Own visit', title: 'Mean seconds in the own alliance zone per counted visit', get: t => t.mean_own_visit_s, show: t => fmtS(t.mean_own_visit_s)},
+    {id: 'tt', label: 'Tracked teleop', title: 'Valid tracked teleop seconds per counted match (of 140)',
+     get: t => t.teleop_tracked_s_per_match, show: t => fmtS(t.teleop_tracked_s_per_match)},
+    {id: 'rs', label: 'Resets', title: 'Tracking gaps longer than max_gap_s that reset the zone state machine (all counted matches)',
+     get: t => t.resets, show: t => t.resets ?? '—'},
+  ]},
+  // One Defense tab: labelled defense (defense_types) ranks it; the older
+  // opponent-side metric (defense) is fetched alongside and adds its columns.
+  {key: 'defense_types', label: 'Defense', also: ['defense'], cols: [
+    {id: 'score', label: 'Defense s/match', title: 'Rank score: seconds of labelled defense per counted match (crossing + zone + neutral). A lower bound: both robots must be tracked.',
+     get: t => t.def_s_per_match, show: t => fmtS(t.def_s_per_match), score: true},
+    {id: 'dtm', label: 'Main type', title: 'Type with at least 60% of the labelled seconds, else mixed. Provisional.',
+     get: t => t.main_type ?? null, show: t => t.main_type || '—'},
+    {id: 'dtc', label: 'Crossing', title: 'Blocking robots on their way home across their barrier, s/match (includes hidden holds)',
+     get: t => t.crossing_s_per_match, show: t => fmtS(t.crossing_s_per_match)},
+    {id: 'dtz', label: 'Zone', title: 'Contact with a robot settled in its own alliance zone, s/match',
+     get: t => t.zone_s_per_match, show: t => fmtS(t.zone_s_per_match)},
+    {id: 'dtn', label: 'Neutral', title: 'Contact on the home side of a robot in its own half of the neutral zone, s/match',
+     get: t => t.neutral_s_per_match, show: t => fmtS(t.neutral_s_per_match)},
+    {id: 'dth', label: 'Holds', title: 'Part of crossing: seconds an opponent was out of sight at its barrier while this robot guarded the exit, s/match',
+     get: t => t.hold_s_per_match, show: t => fmtS(t.hold_s_per_match)},
+    {id: 'dtd', label: 'Matches ≥10 s', title: 'Counted matches with at least 10 s of labelled defense',
+     get: t => t.matches_defending, show: t => t.matches_defending ?? '—'},
+    {id: 'dtb', label: 'Blocks', title: 'Opponent crossings this robot was blocking at the start',
+     get: t => t.blocks, show: t => t.blocks ?? '—'},
+    {id: 'dtl', label: 'Delay caused', title: "Median extra seconds its blocked opponents took to get home, against each opponent's own clean crossings",
+     get: t => t.block_delay_s, show: t => fmtSigned(t.block_delay_s)},
+    {id: 'dtr', label: 'Defended s/match', title: 'Seconds of labelled defense this robot received per counted match',
+     get: t => t.defended_s_per_match, show: t => fmtS(t.defended_s_per_match)},
+    {id: 'dtx', label: 'Blocked / clean', title: 'Its own crossings home: blocked at the start / clean',
+     get: t => t.cross_blocked_n, show: t => t.cross_blocked_n != null || t.cross_clean_n != null ? `${t.cross_blocked_n ?? 0} / ${t.cross_clean_n ?? 0}` : '—'},
+    {id: 'dto', label: 'Own delay', title: 'Median seconds to get home when blocked minus when clean (needs 3 blocked and 5 clean crossings)',
+     get: t => t.cross_delay_s, show: t => fmtSigned(t.cross_delay_s)},
+    {id: 'dsh', label: 'Defense %', title: 'Labelled defense seconds as a share of its tracked teleop time',
+     get: t => t.def_share, show: t => pct(t.def_share)},
+    {id: 'dts', label: 'Stalls caused', title: 'Share of the crossings it blocked where the opponent sat on its barrier for 1 s or more (needs 3 blocks)',
+     get: t => t.block_stall_rate, show: t => pct(t.block_stall_rate)},
+    {id: 'drc', label: 'Recv crossing', title: 'Crossing defense this robot received, s/match',
+     get: t => t.defended_crossing_s_per_match, show: t => fmtS(t.defended_crossing_s_per_match)},
+    {id: 'drz', label: 'Recv zone', title: 'Zone defense this robot received, s/match',
+     get: t => t.defended_zone_s_per_match, show: t => fmtS(t.defended_zone_s_per_match)},
+    {id: 'drn', label: 'Recv neutral', title: 'Neutral defense this robot received, s/match',
+     get: t => t.defended_neutral_s_per_match, show: t => fmtS(t.defended_neutral_s_per_match)},
+    {id: 'drh', label: 'Held', title: 'Part of received crossing: seconds it was out of sight at its own barrier while an opponent guarded the exit, s/match',
+     get: t => t.held_s_per_match, show: t => fmtS(t.held_s_per_match)},
+    {id: 'dcc', label: 'Home clean', title: 'Median seconds for its own trip home across the barrier with no opponent on that side (needs 5 clean trips)',
+     get: t => t.cross_clean_s, show: t => fmtS(t.cross_clean_s)},
+    {id: 'dcb', label: 'Home blocked', title: 'Median seconds for its own trip home when a defender was on it at the start',
+     get: t => t.cross_blocked_s, show: t => fmtS(t.cross_blocked_s)},
+    {id: 'oss', label: 'Opp side %', title: "Share of tracked teleop time in (or near) the opponent's alliance zone, whether or not it was defending anyone",
+     get: t => oppSide(t).opp_side_frac, show: t => pct(oppSide(t).opp_side_frac)},
+    {id: 'osm', label: 'Opp side s/match', title: 'Raw seconds there per counted match',
+     get: t => oppSide(t).opp_side_s_per_match, show: t => fmtS(oppSide(t).opp_side_s_per_match)},
+    {id: 'osl', label: 'Long visits', title: 'Counted matches with a long stay on the opponent side',
+     get: t => oppSide(t).matches_long, show: t => oppSide(t).matches_long ?? '—'},
+  ]},
+  {key: 'archetype', label: 'Archetypes', noCoverage: true, defaultSort: {id: 'hc', dir: 1}, cols: [
+    {id: 'hc', label: 'Height', title: 'Height class: Trench = fits under the 22.25 in trench, Bump = too tall. Decided from trench use and from the robot\'s measured height.',
+     get: t => ({trench: 0, bump: 1})[t.height?.class] ?? null, html: true,
+     show: t => { const c = t.height?.class;
+       return `<span class="sc-role ${c === 'trench' ? 'feeder' : c === 'bump' ? 'scorer' : 'support'}">${c === 'trench' ? 'Trench' : c === 'bump' ? 'Bump' : '—'}</span>`; }},
+    {id: 'hs', label: 'Height basis', title: 'Which method decided the height class: both = trench use and measured height agree; trench use = decided by crossings alone; image = too few crossings, decided by measured height; "image differs" = the measured height points the other way',
+     get: t => t.height?.source || '',
+     show: t => t.height?.agree === false ? 'trench use (image differs)'
+       : ({both: 'both', trench: 'trench use', image: 'image'})[t.height?.source] || '—'},
+    {id: 'hm', label: 'Measured', title: 'Robot height estimated from its image box and the camera calibration (lower quartile over the event), shifted so the event\'s trench robots average just under the trench clearance. Good for telling the two classes apart; the inches are approximate. A tall robot gets a range: the camera reading, up to that reading scaled so a robot of estimated height comes out right.',
+     get: t => t.height?.image?.height_in, show: t => { const im = t.height?.image, rg = im?.height_range_in;
+       return rg ? (Math.round(rg[0]) === Math.round(rg[1]) ? `${num(rg[1], 0)} in` : `${num(rg[0], 0)}–${num(rg[1], 0)} in`) : im?.height_in != null ? `${num(im.height_in, 1)} in` : '—'; }},
+    {id: 'ts', label: 'Trench %', title: 'Share of alliance-zone/neutral-zone crossings made under the trench',
+     get: t => t.height?.trench?.trench_share, show: t => pct(t.height?.trench?.trench_share)},
+    {id: 'tc', label: 'Crossings', title: 'Trench crossings / all barrier crossings seen',
+     get: t => t.height?.trench?.crossings, show: t => t.height?.trench?.crossings != null ? `${t.height.trench.trench_crossings ?? 0}/${t.height.trench.crossings}` : '—'},
+    {id: 'st', label: 'Shooter', title: 'Shooter type: drum = several balls leave side by side, turret = single file. Decided from the tracked balls alone and shown only when they are clear; Verify = not clear enough, a person should check this robot.',
+     get: t => ({drum: 0, turret: 1})[t.shooter?.type] ?? (t.shooter ? 2 : null), html: true,
+     show: t => { const c = t.shooter?.type;
+       if (c === 'drum' || c === 'turret') return `<span class="sc-role ${c === 'drum' ? 'scorer' : 'feeder'}">${c === 'drum' ? 'Drum' : 'Turret'}</span>`;
+       return t.shooter ? '<span class="sc-role support">Verify</span>' : '—'; }},
+    {id: 'sb', label: 'Confidence', title: 'How far to trust the shooter type: confident = the tracked balls are clear (checked against pit scouting at two events, right about 19 times in 20, on about half the teams); verify = not clear enough, needs a person',
+     get: t => ({confident: 0, verify: 1})[t.shooter?.confidence] ?? null,
+     show: t => t.shooter?.confidence || '—'},
+    {id: 'ss', label: 'Side by side', title: 'How often this robot\'s in-flight balls sit beside each other rather than one behind another, compared with the typical team at this event (1.0× = typical; higher = more drum-like)',
+     get: t => t.shooter?.side_by_side_rel, show: t => t.shooter?.side_by_side_rel != null ? num(t.shooter.side_by_side_rel, 2) + '×' : '—'},
+    {id: 'pf', label: 'Peak fire', title: 'Peak fire rate: most balls launched in a 1 s window, reached at least 5 times in the event (balls/sec). A confident drum call needs this to be at least the event\'s typical value.',
+     get: t => t.shooter?.peak_fire_rate_bps, show: t => t.shooter?.peak_fire_rate_bps != null ? `${num(t.shooter.peak_fire_rate_bps, 0)}/s` : '—'},
+  ]},
+  // Announcer notes (web/scouting/metrics/announcer.py): mentions in the webcast
+  // commentary, matches with a transcript only. A hint, not ground truth.
+  {key: 'announcer', label: 'Announcer', noCoverage: true, defaultSort: {id: 'score', dir: -1},
+   matchesTitle: 'Matches heard (a transcript of the announcer exists) / matches played', cols: [
+    {id: 'score', label: 'Issues', title: 'Times the announcer said this robot was dead, stuck, broken or tipped (one incident can be mentioned more than once)',
+     get: t => t.issues, show: t => t.issues ?? '—', score: true},
+    {id: 'and', label: 'Dead', title: 'Dead, disabled, lost power or rebooting', get: t => t.dead, show: t => t.dead ?? '—'},
+    {id: 'ans', label: 'Stuck', title: 'Stuck: beached, high-centered or pinned', get: t => t.stuck, show: t => t.stuck ?? '—'},
+    {id: 'anb', label: 'Broken', title: 'A part broken, falling off or hanging', get: t => t.broken, show: t => t.broken ?? '—'},
+    {id: 'ant', label: 'Tipped', title: 'Tipped over', get: t => t.tipped, show: t => t.tipped ?? '—'},
+    {id: 'anm', label: 'Issue matches', title: 'Matches with at least one dead / stuck / broken / tipped mention',
+     get: t => t.matches_with_issue, show: t => t.matches_with_issue ?? '—'},
+    {id: 'anp', label: 'Defending', title: 'Mentioned playing defense', get: t => t.defense_played, show: t => t.defense_played ?? '—'},
+    {id: 'anx', label: 'Defended', title: 'Mentioned being defended', get: t => t.defended, show: t => t.defended ?? '—'},
+    {id: 'anf', label: 'Penalties', title: 'Mentioned drawing a penalty', get: t => t.penalty, show: t => t.penalty ?? '—'},
+    {id: 'ann', label: 'Notes', title: 'Every note about this team, any type (other notable comments included)',
+     get: t => t.n_mentions, show: t => t.n_mentions ?? '—'},
+  ]},
+];
+try { S.rankTab = localStorage.getItem('scouting.rankTab') || 'shooting_passing'; } catch (_) { S.rankTab = 'shooting_passing'; }
+if (S.rankTab === 'defense') S.rankTab = 'defense_types';   // the two defense tabs are one now
+S.rank = {}; S.rankSort = {};
+S.spPreset = 'pts_rate'; S.spScatterHits = [];
+
+// "Leave out dead-robot matches": metrics that honor it (metric info
+// honors_exclude_dead) fetch ?exclude_dead=1, which drops the matches the announcer
+// said a team's robot was dead from that team's own numbers only.
+try { S.excludeDead = localStorage.getItem('scouting.excludeDead') === '1'; } catch (_) { S.excludeDead = false; }
+$('optExcludeDead').checked = S.excludeDead;
+S.deadToken = 0;
+const honorsDead = k => !!S.metricInfo?.[k]?.honors_exclude_dead;
+const rankURL = (ek, k) => `/api/scouting/${ek}/metric/${k}${S.excludeDead && honorsDead(k) ? '?exclude_dead=1' : ''}`;
+// a response is stale once the event changed or, for an honoring metric, the toggle did
+const rankStale = (k, tok, dtok) => tok !== S.evToken || (honorsDead(k) && dtok !== S.deadToken);
+function deadAvailable() {
+  const an = S.rank.announcer;
+  return !!an && !an.error && (an.event_summary?.n_matches_heard ?? 0) > 0;
+}
+
+async function loadRankings(eventKey, tok) {
+  const tabs = RANK_TABS.filter(t => S.metrics.includes(t.key));
+  $('rankPanel').style.display = tabs.length ? '' : 'none';
+  S.rank = {};
+  if (!tabs.length) return;
+  if (!tabs.some(t => t.key === S.rankTab)) S.rankTab = tabs[0].key;
+  renderRankings();
+  renderShootingPassing();
+  renderDefenseTypes();
+  const ek = encodeURIComponent(eventKey);
+  const dtok = S.deadToken;
+  await Promise.all(tabs.map(async t => {
+    const env = await getJSON(rankURL(ek, t.key)).catch(e => ({error: e.message}));
+    if (rankStale(t.key, tok, dtok)) return;
+    S.rank[t.key] = env;
+    // the announcer env decides whether the dead-robot toggle shows on the current tab
+    if (t.key === S.rankTab || t.key === 'announcer') renderRankings();
+    if (t.key === 'shooting_passing') renderShootingPassing();
+    if (t.key === 'defense_types') renderDefenseTypes();
+  }).concat(
+    [...new Set(tabs.flatMap(t => t.also || []))]
+      .filter(k => S.metrics.includes(k) && !tabs.some(t => t.key === k))
+      .map(async k => {
+        const env = await getJSON(rankURL(ek, k)).catch(e => ({error: e.message}));
+        if (rankStale(k, tok, dtok)) return;
+        S.rank[k] = env;
+        if (tabs.find(t => t.key === S.rankTab)?.also?.includes(k)) renderRankings();
+      })));
+}
+
+function rankSortState(key) {
+  return S.rankSort[key] || RANK_TABS.find(t => t.key === key)?.defaultSort || {id: 'rank', dir: 1};
+}
+
+function renderRankings() {
+  const tabs = RANK_TABS.filter(t => S.metrics.includes(t.key));
+  if (!tabs.length) return;
+  $('rankTabs').innerHTML = tabs.map(t =>
+    `<button type="button" class="sc-chip${t.key === S.rankTab ? ' on' : ''}" role="tab" data-tab="${t.key}" aria-selected="${t.key === S.rankTab}">${esc(t.label)}</button>`).join('');
+  const tab = tabs.find(t => t.key === S.rankTab) || tabs[0];
+  const env = S.rank[tab.key], body = $('rankBody');
+  const scatterBox = $('spScatterBox'), dtBox = $('dtEventBox');
+  $('anNotesBox').style.display = env && !env.error && tab.key === 'announcer' ? '' : 'none';
+  const deadOK = honorsDead(tab.key) && deadAvailable();
+  $('optExcludeDeadWrap').style.display = deadOK ? '' : 'none';
+  renderExcluded(deadOK && S.excludeDead && env && !env.error && env.exclude_dead ? env.excluded : null);
+  if (!env) {
+    body.innerHTML = '<div class="sc-empty" style="padding:1rem">Computing…</div>';
+    $('rankSub').textContent = ''; $('rankNote').textContent = '';
+    scatterBox.style.display = 'none';
+    dtBox.style.display = 'none';
+    return;
+  }
+  if (env.error) {
+    body.innerHTML = `<div class="sc-empty" style="padding:1rem">Could not compute: ${esc(env.error)}</div>`;
+    scatterBox.style.display = 'none';
+    dtBox.style.display = 'none';
+    return;
+  }
+  const tailCols = (tab.noCoverage ? [COMMON_COLS[0]] : COMMON_COLS)
+    .map(c => c.id === 'n' && tab.matchesTitle ? {...c, title: tab.matchesTitle} : c);
+  const cols = [{id: 'rank', label: '#', title: "The metric's rank (teams with no counted match are unranked)", get: t => t.rank, show: t => t.rank ?? '—', cls: 'rk'},
+                {id: 'team', label: 'Team', get: t => t.team_number, show: t => t.team_number, cls: 'team left'},
+                ...tab.cols, ...tailCols];
+  const st = rankSortState(tab.key), col = cols.find(c => c.id === st.id) || cols[0];
+  const rows = Object.values(env.teams || {});
+  rows.sort((a, b) => {
+    const va = col.get(a), vb = col.get(b);
+    if (va == null && vb == null) return a.team_number - b.team_number;
+    if (va == null) return 1;           // missing values always last
+    if (vb == null) return -1;
+    return (va < vb ? -1 : va > vb ? 1 : 0) * st.dir || (a.rank ?? 1e9) - (b.rank ?? 1e9);
+  });
+  const minM = env.params?.min_matches ?? 2;
+  const head = `<tr>${cols.map(c => {
+    const on = c.id === st.id;
+    return `<th class="${c.cls?.includes('left') ? 'left' : ''}${on ? ' sorted' : ''}" ${c.nosort ? '' : `data-sort="${c.id}"`}
+      title="${esc(c.title || '')}" aria-sort="${on ? (st.dir > 0 ? 'ascending' : 'descending') : 'none'}">${esc(c.label)}${on ? `<span class="dir">${st.dir > 0 ? '▲' : '▼'}</span>` : ''}</th>`;
+  }).join('')}</tr>`;
+  const html = rows.map(t => {
+    const cls = ['sc-rrow', t.team_number === S.team ? 'active' : '', t.low_data ? 'low' : ''].join(' ');
+    const tip = !t.low_data ? ''
+      : tab.key === 'archetype' ? ' title="Neither height method has enough data for this team yet"'
+      : ` title="Only ${t.n_counted} counted match${t.n_counted === 1 ? '' : 'es'} (< ${minM}): treat with care"`;
+    let tr = `<tr class="${cls}" data-team="${t.team_number}"${tip}>${cols.map(c =>
+      `<td class="${c.cls || ''}${c.score ? ' score' : ''}">${c.html ? c.show(t) : esc(c.show(t))}</td>`).join('')}</tr>`;
+    return tr;
+  }).join('');
+  body.innerHTML = rows.length
+    ? `<table class="sc-table sc-rank"><thead>${head}</thead><tbody>${html}</tbody></table>`
+    : '<div class="sc-empty" style="padding:1rem">No data for this metric at this event yet.</div>';
+  const ranked = rows.filter(t => t.rank != null).length, low = rows.filter(t => t.low_data).length;
+  const hcs = env.event_summary?.height_class || {};
+  $('rankSub').textContent = tab.key === 'shooting_passing'
+    ? `${rows.length} teams · ${env.n_matches_with_data ?? 0} matches attributed · event avg ${num(env.event_summary?.mean_total_points, 1)} pts/m`
+    : tab.key === 'archetype'
+    ? `${rows.length} teams · height: ${hcs.trench ?? 0} trench, ${hcs.bump ?? 0} bump, ${hcs.unknown ?? 0} unknown · shooter: ${env.event_summary?.shooter_confidence?.confident ?? 0} called from tracking, ${env.event_summary?.shooter_confidence?.verify ?? 0} to verify`
+    : tab.key === 'announcer'
+    ? `${rows.length} teams · ${env.event_summary?.n_matches_heard ?? 0} of ${env.event_summary?.n_matches ?? 0} matches transcribed · ${env.event_summary?.n_events ?? 0} notes`
+    : `${rows.length} teams · ${ranked} ranked · ${low} with < ${minM} counted matches (greyed)`;
+  const extra = tab.key === 'movement' && env.event_stats?.held_frac != null
+    ? ` At this event ${pct(env.event_stats.held_frac)} of labelled robot time was held (frozen) positions that ended somewhere else and is excluded as unknown; frozen stretches where the robot was still in the same place afterwards (${fmtS(env.event_stats.held_kept_s)}) count as stationary.` : '';
+  $('rankNote').textContent = (env.legend || '') + extra + ' Click a row (or scatter dot) to inspect that team below; click a header to re-sort.';
+
+  if (tab.key === 'shooting_passing' && (env.event_summary?.scatter || []).length) {
+    scatterBox.style.display = '';
+    drawSpScatter();
+  } else {
+    scatterBox.style.display = 'none';
+  }
+  if (tab.key === 'defense_types') {
+    dtBox.style.display = '';
+    renderDtEvent();
+  } else {
+    dtBox.style.display = 'none';
+  }
+  if (tab.key === 'announcer') renderAnNotes(env);
+}
+
+// One muted line under the table: the team-matches left out, quotes on hover.
+function renderExcluded(list) {
+  const el = $('rankExcluded');
+  el.style.display = list?.length ? '' : 'none';
+  el.innerHTML = !list?.length ? '' : `Left out ${list.length} dead-robot match${list.length === 1 ? '' : 'es'}: ` +
+    list.map(x => `<span title="${esc((x.quotes || []).map(q => `“${q}”`).join('\n'))}">${esc(x.team)} ${esc(matchLabel(x))}</span>`).join(', ');
+}
+
+$('optExcludeDead').addEventListener('change', async e => {
+  S.excludeDead = e.target.checked;
+  try { localStorage.setItem('scouting.excludeDead', S.excludeDead ? '1' : '0'); } catch (_) {}
+  if (!S.event) return;
+  const tok = S.evToken, dtok = ++S.deadToken, ek = encodeURIComponent(S.event);
+  const keys = [...new Set(RANK_TABS.filter(t => S.metrics.includes(t.key)).flatMap(t => [t.key, ...(t.also || [])]))]
+    .filter(k => S.metrics.includes(k) && honorsDead(k));
+  keys.forEach(k => delete S.rank[k]);
+  renderRankings(); renderShootingPassing(); renderDefenseTypes();
+  await Promise.all(keys.map(async k => {
+    const env = await getJSON(rankURL(ek, k)).catch(err => ({error: err.message}));
+    if (rankStale(k, tok, dtok)) return;
+    S.rank[k] = env;
+    renderRankings();
+    if (k === 'shooting_passing') renderShootingPassing();
+    if (k === 'defense_types') renderDefenseTypes();
+  }));
+});
+
+$('rankTabs').addEventListener('click', e => {
+  const b = e.target.closest('.sc-chip');
+  if (!b) return;
+  S.rankTab = b.dataset.tab;
+  try { localStorage.setItem('scouting.rankTab', S.rankTab); } catch (_) {}
+  renderRankings();
+});
+$('rankBody').addEventListener('click', e => {
+  const th = e.target.closest('th[data-sort]');
+  if (th) {
+    const id = th.dataset.sort, cur = rankSortState(S.rankTab);
+    // rank / team start ascending, metric columns start descending (biggest first)
+    S.rankSort[S.rankTab] = cur.id === id ? {id, dir: -cur.dir} : {id, dir: id === 'rank' || id === 'team' ? 1 : -1};
+    renderRankings(); return;
+  }
+  const row = e.target.closest('tr.sc-rrow');
+  if (row) selectTeam(+row.dataset.team);
+});
+
+// ------------------------------------------------------------------ announcer notes
+// Box under the rankings table, Announcer tab only: the selected team's notes, or every
+// dead / stuck / broken / tipped note at the event (match order, newest last).
+const AN_ISSUES = ['dead', 'stuck', 'broken', 'tipped'];
+const AN_TYPE = {dead: ['Dead', 'serious'], stuck: ['Stuck', 'warn'], broken: ['Broken', 'warn'],
+                 tipped: ['Tipped', 'serious'], defense_played: ['Defending', ''], defended: ['Defended', ''],
+                 penalty: ['Penalty', ''], other: ['Other', '']};
+const AN_PERIOD = {pre: 'before the match', between: 'auto–teleop pause', post: 'after the match'};
+const AN_LEVEL = {qm: 0, ef: 1, qf: 2, sf: 3, f: 4};
+S.anScope = 'team'; S.anScopeTeam = null;
+
+function anWhen(n) {
+  if (n.t_match != null) return `T+${clock(n.t_match)} ${n.period || ''}`;
+  return `video ${clock(n.t_video)}${AN_PERIOD[n.period] ? ` (${AN_PERIOD[n.period]})` : ''}`;
+}
+function anNoteHTML(n, showTeam) {
+  const [name, cls] = AN_TYPE[n.type] || AN_TYPE.other;
+  return `<div class="an-note${n.matched && n.type !== 'other' ? '' : ' weak'}${n.matched && n.type === 'other' ? ' routine' : ''}">
+    <span class="an-when"><b>${esc(matchLabel(n))}</b>${esc(anWhen(n))}</span>
+    ${showTeam ? `<button type="button" class="an-team" data-team="${n.team}" title="Show ${n.team}">${n.team}</button>` : ''}
+    <span class="sc-badge ${cls}">${esc(name)}</span>
+    <span class="an-quote">“${esc(n.quote)}”</span>
+    ${n.youtube_url ? `<a href="${esc(n.youtube_url)}" target="_blank" rel="noopener noreferrer" title="Open the match video at this moment (approximate if the YouTube upload is cut differently)">video</a>` : ''}
+  </div>`;
+}
+function renderAnNotes(env) {
+  if (S.anScopeTeam !== S.team) { S.anScope = 'team'; S.anScopeTeam = S.team; }
+  const tm = S.team != null ? env.teams?.[S.team] : null;
+  const teamView = S.team != null && S.anScope === 'team';
+  $('anNotesScope').innerHTML = S.team == null ? '' : [['team', `Team ${S.team}`], ['event', 'Event issues']]
+    .map(([k, l]) => `<button type="button" class="sc-chip${S.anScope === k ? ' on' : ''}" role="tab" aria-selected="${S.anScope === k}" data-an-scope="${k}">${esc(l)}</button>`).join('');
+  let notes, empty;
+  if (teamView) {
+    // routine "other" notes go last; each group keeps its match/time order
+    notes = (tm?.notes || []).filter(n => n.type !== 'other').concat((tm?.notes || []).filter(n => n.type === 'other'));
+    $('anNotesTitle').textContent = `What the announcer said about ${S.team}` +
+      (tm ? ` (${tm.n_counted ?? 0} of ${tm.n_matches ?? 0} matches heard)` : '');
+    empty = tm ? `No notes about ${S.team} in its transcribed matches.` : `No transcribed match with ${S.team} yet.`;
+  } else {
+    const lv = n => AN_LEVEL[(n.comp_level || '').toLowerCase()] ?? 9;
+    notes = Object.values(env.teams || {})
+      .flatMap(t => (t.notes || []).filter(n => AN_ISSUES.includes(n.type)).map(n => ({...n, team: t.team_number})))
+      .sort((a, b) => lv(a) - lv(b) || a.set_number - b.set_number || a.match_number - b.match_number
+                      || a.t_video - b.t_video);
+    $('anNotesTitle').textContent = 'Dead, stuck, broken and tipped robots the announcer called out';
+    empty = 'No dead, stuck, broken or tipped robot mentioned in the transcribed matches.';
+  }
+  $('anNotesList').innerHTML = notes.length ? notes.map(n => anNoteHTML(n, !teamView)).join('')
+    : `<div class="sc-empty">${esc(empty)}</div>`;
+}
+$('anNotesBox').addEventListener('click', e => {
+  const sc = e.target.closest('[data-an-scope]');
+  if (sc) { S.anScope = sc.dataset.anScope; const env = S.rank.announcer; if (env && !env.error) renderAnNotes(env); return; }
+  const tb = e.target.closest('.an-team');
+  if (tb) selectTeam(+tb.dataset.team);
+});
+
+// ------------------------------------------------------------------ shooting & passing visuals
+const ROLE_COLOR = {scorer: '#f59e0b', hybrid: '#199e70', feeder: '#38bdf8', support: '#8a93a8'};
+const SHOOT_SEQ = ['#5c2808','#7c340a','#9a400c','#b45309','#d97706','#f59e0b','#fbbf24','#fcd34d','#fde68a','#fef3c7'];
+const PASS_SEQ  = ['#0e4444','#115e59','#0f766e','#0d9488','#14b8a6','#2dd4bf','#5eead4','#99f6e4','#ccfbf1','#e6fffa'];
+const SHIFT_SHORT = {auto: 'Auto', transition: 'Trans', shift1: 'S1', shift2: 'S2', shift3: 'S3', shift4: 'S4', endgame: 'End'};
+
+function rampColour(ramp, t) {
+  return ramp[Math.max(0, Math.min(ramp.length - 1, Math.round(t * (ramp.length - 1))))];
+}
+function medianOf(arr) {
+  if (!arr.length) return null;
+  const s = [...arr].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : 0.5 * (s[m - 1] + s[m]);
+}
+function clampTip(tip, wrap, cx, cy) {
+  tip.style.display = 'block';
+  const maxL = Math.max(4, wrap.clientWidth - tip.offsetWidth - 6);
+  const left = Math.max(4, Math.min(cx + 12, maxL));
+  const top = cy + tip.offsetHeight + 18 > wrap.clientHeight
+    ? Math.max(4, cy - tip.offsetHeight - 10)
+    : cy + 12;
+  tip.style.left = `${left}px`;
+  tip.style.top = `${top}px`;
+}
+
+// ---- Event Landscape Scatter Plot
+const SP_PRESETS = {
+  pts_rate:    {xKey: 'peak_rate',  yKey: 'total_pts',  xLbl: 'Peak fire rate (balls/s)',  yLbl: 'Total pts / match',    xFmt: v => `${v.toFixed(1)}/s`, yFmt: v => `${v.toFixed(0)}p`},
+  shoot_pass:  {xKey: 'shooting_s', yKey: 'passing_s',  xLbl: 'Shooting time (s / match)', yLbl: 'Passing time (s / match)', xFmt: v => `${v.toFixed(0)}s`,  yFmt: v => `${v.toFixed(0)}s`},
+  auto_teleop: {xKey: 'auto_pts',   yKey: 'teleop_pts', xLbl: 'Auto pts / match',          yLbl: 'Teleop pts / match',   xFmt: v => `${v.toFixed(0)}p`,  yFmt: v => `${v.toFixed(0)}p`},
+  range_eff:   {xKey: 'shoot_dist', yKey: 'pts_per_s',  xLbl: 'Mean shoot range (m from HUB)', yLbl: 'Scoring rate (pts / shoot s)', xFmt: v => `${v.toFixed(1)}m`, yFmt: v => `${v.toFixed(1)}`},
+};
+
+function drawSpScatter() {
+  const env = S.rank.shooting_passing;
+  const box = $('spScatterBox');
+  if (!env || env.error || box.style.display === 'none') return;
+  const ptsRaw = (env.event_summary?.scatter || []);
+  const pr = SP_PRESETS[S.spPreset] || SP_PRESETS.pts_rate;
+  const pts = ptsRaw.filter(d => d[pr.xKey] != null && d[pr.yKey] != null && Number.isFinite(d[pr.xKey]) && Number.isFinite(d[pr.yKey]));
+  const wrap = $('spScatterWrap'), cv = $('spScatterCanvas');
+  const cssW = Math.max(280, wrap.clientWidth);
+  const cssH = Math.min(270, Math.max(195, Math.round(cssW * 0.25)));
+  const ctx = sizeCanvas(cv, cssW, cssH);
+  ctx.fillStyle = '#0e1320'; ctx.fillRect(0, 0, cssW, cssH);
+
+  const pad = {l: 50, r: 20, t: 16, b: 34};
+  const pw = cssW - pad.l - pad.r, ph = cssH - pad.t - pad.b;
+  if (!pts.length || pw <= 20 || ph <= 20) {
+    ctx.fillStyle = '#8a93a8'; ctx.font = '12px Inter, system-ui, sans-serif';
+    ctx.fillText('Not enough data for this view.', pad.l, pad.t + 24);
+    S.spScatterHits = [];
+    return;
+  }
+
+  const xs = pts.map(d => d[pr.xKey]), ys = pts.map(d => d[pr.yKey]);
+  const xMin0 = Math.min(...xs), xMax0 = Math.max(...xs);
+  const yMin0 = Math.min(...ys), yMax0 = Math.max(...ys);
+  const xPad = Math.max(0.25, (xMax0 - xMin0) * 0.08);
+  const yPad = Math.max(0.5, (yMax0 - yMin0) * 0.10);
+  const xMin = Math.max(0, xMin0 - xPad), xMax = xMax0 + xPad;
+  const yMin = Math.max(0, yMin0 - yPad), yMax = yMax0 + yPad;
+  const toX = v => pad.l + ((v - xMin) / Math.max(1e-6, xMax - xMin)) * pw;
+  const toY = v => pad.t + ph - ((v - yMin) / Math.max(1e-6, yMax - yMin)) * ph;
+
+  // Grid & axes
+  ctx.strokeStyle = 'rgba(160,168,192,0.12)'; ctx.lineWidth = 1;
+  ctx.font = '10px Inter, system-ui, sans-serif'; ctx.fillStyle = '#8a93a8';
+  for (let i = 0; i <= 4; i++) {
+    const f = i / 4;
+    const gx = pad.l + f * pw, gy = pad.t + f * ph;
+    ctx.beginPath(); ctx.moveTo(gx, pad.t); ctx.lineTo(gx, pad.t + ph); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(pad.l + pw, gy); ctx.stroke();
+    const xv = xMin + f * (xMax - xMin), yv = yMax - f * (yMax - yMin);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(pr.xFmt(xv), gx, pad.t + ph + 4);
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText(pr.yFmt(yv), pad.l - 6, gy);
+  }
+  // Axis titles
+  ctx.fillStyle = '#a0a8c0'; ctx.font = '600 10.5px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.fillText(pr.xLbl, pad.l + pw / 2, cssH - 2);
+  ctx.save(); ctx.translate(12, pad.t + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(pr.yLbl, 0, 0); ctx.restore();
+
+  // Median quadrant lines
+  const mx = medianOf(xs), my = medianOf(ys);
+  ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(232,234,240,0.22)'; ctx.lineWidth = 1;
+  if (mx != null) { const x = toX(mx); ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke(); }
+  if (my != null) { const y = toY(my); ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke(); }
+  ctx.restore();
+
+  // Draw dots (selected team last on top)
+  const sorted = [...pts].sort((a, b) => (a.team === S.team ? 1 : b.team === S.team ? -1 : (b.rank ?? 999) - (a.rank ?? 999)));
+  const hits = [];
+  for (const d of sorted) {
+    const cx = toX(d[pr.xKey]), cy = toY(d[pr.yKey]);
+    const isSel = d.team === S.team;
+    const rad = isSel ? 7.5 : Math.max(4, Math.min(6.8, 3.2 + Math.sqrt(d.n_matches || 1) * 0.9));
+    const col = ROLE_COLOR[d.role] || '#8a93a8';
+    ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fillStyle = col;
+    ctx.globalAlpha = isSel ? 1 : (d.low_data ? 0.35 : 0.78);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    if (isSel) {
+      ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, rad + 4, 0, Math.PI * 2);
+      ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.stroke();
+    } else {
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(10,14,26,0.85)'; ctx.stroke();
+    }
+    if (isSel || (d.rank != null && d.rank <= 5)) {
+      ctx.font = isSel ? '700 11px Inter, system-ui, sans-serif' : '600 9.5px Inter, system-ui, sans-serif';
+      ctx.textAlign = cx > pad.l + pw * 0.82 ? 'right' : 'left';
+      ctx.textBaseline = 'middle';
+      const lx = cx > pad.l + pw * 0.82 ? cx - rad - 4 : cx + rad + 4;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,14,26,0.9)';
+      ctx.strokeText(String(d.team), lx, cy);
+      ctx.fillStyle = isSel ? '#ffffff' : '#dce3f0';
+      ctx.fillText(String(d.team), lx, cy);
+    }
+    hits.push({d, cx, cy, rad: Math.max(rad + 4, 10)});
+  }
+  S.spScatterHits = hits;
+}
+
+$('spScatterPresets').addEventListener('click', e => {
+  const b = e.target.closest('.sc-chip[data-preset]');
+  if (!b) return;
+  S.spPreset = b.dataset.preset;
+  $('spScatterPresets').querySelectorAll('.sc-chip').forEach(c => {
+    const on = c.dataset.preset === S.spPreset;
+    c.classList.toggle('on', on);
+    c.setAttribute('aria-selected', String(on));
+  });
+  drawSpScatter();
+});
+function hitScatter(cx, cy) {
+  let best = null, bestD = 1e9;
+  for (const h of S.spScatterHits) {
+    const d = Math.hypot(cx - h.cx, cy - h.cy);
+    if (d <= h.rad && d < bestD) { bestD = d; best = h; }
+  }
+  return best;
+}
+$('spScatterCanvas').addEventListener('mousemove', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  const cx = e.clientX - r.left, cy = e.clientY - r.top;
+  const hit = hitScatter(cx, cy), tip = $('spScatterTip');
+  e.currentTarget.style.cursor = hit ? 'pointer' : 'default';
+  if (!hit) { tip.style.display = 'none'; return; }
+  const d = hit.d;
+  tip.innerHTML = `<b>#${d.rank ?? '—'} Team ${d.team}</b> · <span class="sc-role ${esc(d.role)}">${esc(d.role)}</span><br>` +
+    `<b>${num(d.total_pts, 1)} pts/m</b> (Auto ${num(d.auto_pts, 1)} · Teleop ${num(d.teleop_pts, 1)}) · ${d.n_matches} matches<br>` +
+    `Peak ${d.peak_rate != null ? num(d.peak_rate, 0) + ' b/s' : '—'} (avg scored ${d.fire_rate != null ? num(d.fire_rate, 1) + '/s' : '—'}) · Shoot ${fmtS(d.shooting_s)} · Pass ${fmtS(d.passing_s)} · Range ${d.shoot_dist != null ? num(d.shoot_dist, 2) + ' m' : '—'}`;
+  clampTip(tip, $('spScatterWrap'), cx, cy);
+});
+$('spScatterCanvas').addEventListener('mouseleave', () => { $('spScatterTip').style.display = 'none'; });
+$('spScatterCanvas').addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  const hit = hitScatter(e.clientX - r.left, e.clientY - r.top);
+  if (hit) selectTeam(hit.d.team);
+});
+
+// ---- Team Shooting & Passing Panel
+function spEnv() {
+  const env = S.rank.shooting_passing;
+  return env && !env.error ? env : null;
+}
+function spTeam() {
+  const env = spEnv();
+  return env && env.teams ? env.teams[String(S.team)] : null;
+}
+
+function renderShootingPassing() {
+  const panel = $('spPanel'), body = $('spBody');
+  if (!S.metrics.includes('shooting_passing')) { panel.style.display = 'none'; return; }
+  panel.style.display = '';
+  $('spTitle').textContent = S.team != null ? `Shooting & passing — ${S.team}` : 'Shooting & passing';
+  const env = S.rank.shooting_passing;
+  if (!env) {
+    $('spSub').textContent = 'loading…';
+    body.innerHTML = '<div class="sc-empty">Loading shooting &amp; passing analytics…</div>';
+    $('spNote').textContent = '';
+    return;
+  }
+  if (env.error) {
+    $('spSub').textContent = '';
+    body.innerHTML = `<div class="sc-empty">Could not compute: ${esc(env.error)}</div>`;
+    return;
+  }
+  const tm = spTeam();
+  if (!tm) {
+    $('spSub').textContent = `${env.n_matches_with_data ?? 0} matches with attribution`;
+    body.innerHTML = `<div class="sc-empty">No shooting &amp; passing data for Team ${esc(S.team ?? '—')} at this event.</div>`;
+    $('spNote').textContent = '';
+    return;
+  }
+
+  const totalTeams = Object.keys(env.teams || {}).length;
+  const evSum = env.event_summary || {};
+  $('spSub').innerHTML = `Rank <b>#${tm.rank ?? '—'}</b> of ${totalTeams} · ${tm.n_matches} match${tm.n_matches === 1 ? '' : 'es'} · ` +
+    `<span class="sc-role ${esc(tm.role_profile)}">${esc(tm.role_profile)}</span>`;
+
+  const mb = tm.method_breakdown || {};
+  const pSolo = Math.round((mb.solo || 0) * 100);
+  const pRate = Math.round((mb.fire_rate || 0) * 100);
+  const pM13  = Math.round((mb.match13_xp || 0) * 100);
+  const pOth  = Math.max(0, 100 - pSolo - pRate - pM13);
+  const mode = $('spMapMode').value;
+
+  body.innerHTML = `
+    <div class="sc-kpi-grid">
+      <div class="sc-kpi">
+        <div class="sc-kpi-lbl"><span>Attributed pts/m</span><span class="sc-kpi-rank">#${tm.rank ?? '—'} / ${totalTeams}</span></div>
+        <div class="sc-kpi-val">${num(tm.total_points_per_match, 1)}</div>
+        <div class="sc-kpi-sub">Auto <b>${num(tm.auto_points_per_match, 1)}</b> · Teleop <b>${num(tm.teleop_points_per_match, 1)}</b> · ±${num(tm.points_std, 1)}</div>
+      </div>
+      <div class="sc-kpi">
+        <div class="sc-kpi-lbl"><span title="Most balls launched in a 1 s window, reached at least ${evSum.peak_min_hits ?? 5} times in the event">Peak fire rate</span><span>${tm.alliance_score_share != null ? pct(tm.alliance_score_share) + ' share' : ''}</span></div>
+        <div class="sc-kpi-val">${tm.peak_fire_rate_bps != null ? num(tm.peak_fire_rate_bps, 0) + ' b/s' : '—'}</div>
+        <div class="sc-kpi-sub">${tm.peak_fire_rate_best_bps != null ? `Best 1 s ${num(tm.peak_fire_rate_best_bps, 0)} · ` : ''}${tm.fire_rate_bps != null ? `avg scored ${num(tm.fire_rate_bps, 1)}/s` : `Event med ${num(evSum.median_peak_fire_rate_bps, 0)}/s`}</div>
+      </div>
+      <div class="sc-kpi">
+        <div class="sc-kpi-lbl"><span>Shooting volume</span><span>${num(tm.shot_volleys_per_match, 1)} vol/m</span></div>
+        <div class="sc-kpi-val">${fmtS(tm.shooting_s_per_match)}</div>
+        <div class="sc-kpi-sub">${num(tm.shots_counted_per_match, 1)} high-Hz shots/m${tm.mean_shot_volley_s != null ? ` · ${num(tm.mean_shot_volley_s, 1)}s/vol` : ''}</div>
+      </div>
+      <div class="sc-kpi">
+        <div class="sc-kpi-lbl"><span>Passing / feeding</span><span>${num(tm.pass_volleys_per_match, 1)} vol/m</span></div>
+        <div class="sc-kpi-val">${tm.estimated_balls_fed_per_match != null ? `~${num(tm.estimated_balls_fed_per_match, 0)} fed/m` : fmtS(tm.passing_s_per_match)}</div>
+        <div class="sc-kpi-sub">${fmtS(tm.passing_s_per_match)} passing${tm.pass_dist_mean_m != null ? ` · ${num(tm.pass_dist_mean_m, 1)}m` : ''}</div>
+      </div>
+      <div class="sc-kpi">
+        <div class="sc-kpi-lbl"><span>HUB shoot range</span><span>ev med ${num(evSum.median_shoot_dist_m, 2)}m</span></div>
+        <div class="sc-kpi-val">${tm.shoot_dist_mean_m != null ? num(tm.shoot_dist_mean_m, 2) + ' m' : '—'}</div>
+        <div class="sc-kpi-sub">${tm.shoot_dist_min_m != null ? `Min ${num(tm.shoot_dist_min_m, 1)}m · Max ${num(tm.shoot_dist_max_m, 1)}m` : 'No shoot locations'}</div>
+      </div>
+      <div class="sc-kpi" title="How attributed points were resolved: direct Solo shooter, High-Hz Fire Rate / Solo-Cal split, or Match13 xP fallback">
+        <div class="sc-kpi-lbl"><span>Attribution mix</span><span>${pSolo + pRate}% direct</span></div>
+        <div class="sc-conf-bar">
+          <div class="sc-conf-seg" style="width:${pSolo}%;background:#22c55e" title="Solo: ${pSolo}%"></div>
+          <div class="sc-conf-seg" style="width:${pRate}%;background:#38bdf8" title="High-Hz / Solo-Cal rate: ${pRate}%"></div>
+          <div class="sc-conf-seg" style="width:${pM13}%;background:#c084fc" title="Match13 xP: ${pM13}%"></div>
+          <div class="sc-conf-seg" style="width:${pOth}%;background:#64748b" title="Other: ${pOth}%"></div>
+        </div>
+        <div class="sc-kpi-sub"><span style="color:#4ade80">Solo ${pSolo}%</span> · <span style="color:#38bdf8">Rate ${pRate}%</span> · <span style="color:#d8b4fe">M13 ${pM13}%</span></div>
+      </div>
+    </div>
+
+    <div class="sc-sp-maps">
+      <div class="sc-sp-card">
+        <div class="sc-sp-card-head">
+          <h3>Shooting locations ${mode === 'event' ? '(Event-wide)' : `— ${tm.team_number}`}</h3>
+          <small>${tm.mean_shoot_pos ? `Mean (${num(tm.mean_shoot_pos[0], 1)}m, ${num(tm.mean_shoot_pos[1], 1)}m) · ` : ''}<span class="sc-legend"><span>low</span><span class="bar" style="width:66px;background:linear-gradient(90deg,${SHOOT_SEQ.join(',')})"></span><span>hot</span></span></small>
+        </div>
+        <div class="sc-chart-wrap" id="spShootWrap">
+          <canvas id="spShootHeat" role="img" aria-label="Shooting locations field heatmap"></canvas>
+          <div class="sc-tip" id="spShootTip"></div>
+        </div>
+      </div>
+      <div class="sc-sp-card">
+        <div class="sc-sp-card-head">
+          <h3>Passing &amp; feeding locations ${mode === 'event' ? '(Event-wide)' : `— ${tm.team_number}`}</h3>
+          <small>${tm.mean_pass_pos ? `Mean (${num(tm.mean_pass_pos[0], 1)}m, ${num(tm.mean_pass_pos[1], 1)}m) · ` : ''}<span class="sc-legend"><span>low</span><span class="bar" style="width:66px;background:linear-gradient(90deg,${PASS_SEQ.join(',')})"></span><span>hot</span></span></small>
+        </div>
+        <div class="sc-chart-wrap" id="spPassWrap">
+          <canvas id="spPassHeat" role="img" aria-label="Passing and feeding locations field heatmap"></canvas>
+          <div class="sc-tip" id="spPassTip"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sc-sp-charts">
+      <div class="sc-sp-card">
+        <div class="sc-sp-card-head">
+          <h3>Match-by-match scoring</h3>
+          <div class="sc-chart-legend">
+            <span class="sc-dot-leg"><i style="background:#3987e5"></i>Auto</span>
+            <span class="sc-dot-leg"><i style="background:#f59e0b"></i>Teleop</span>
+            <span class="sc-dot-leg"><i class="line" style="background:#f472b6"></i><span id="spTrendLegLbl">Peak fire rate</span></span>
+          </div>
+        </div>
+        <div class="sc-chart-wrap" id="spTrendWrap">
+          <canvas id="spTrendCanvas" role="img" aria-label="Match by match attributed points and fire rate chart"></canvas>
+          <div class="sc-tip" id="spTrendTip"></div>
+        </div>
+      </div>
+      <div class="sc-sp-card">
+        <div class="sc-sp-card-head">
+          <h3>Points by game phase</h3>
+          <div class="sc-chart-legend">
+            <span class="sc-dot-leg"><i style="background:#3987e5"></i>Team ${tm.team_number}</span>
+            <span class="sc-dot-leg"><i style="background:#475569"></i>Event avg</span>
+          </div>
+        </div>
+        <div class="sc-chart-wrap" id="spPhaseWrap">
+          <canvas id="spPhaseCanvas" role="img" aria-label="Average points scored by 2026 match phase"></canvas>
+          <div class="sc-tip" id="spPhaseTip"></div>
+        </div>
+      </div>
+      <div class="sc-sp-card">
+        <div class="sc-sp-card-head">
+          <h3>HUB distance profile</h3>
+          <div class="sc-chart-legend">
+            <span class="sc-dot-leg"><i style="background:#f59e0b"></i>Team %</span>
+            <span class="sc-dot-leg"><i class="line" style="background:#94a3b8"></i>Event %</span>
+          </div>
+        </div>
+        <div class="sc-chart-wrap" id="spRangeWrap">
+          <canvas id="spRangeCanvas" role="img" aria-label="Distribution of shooting distances from the HUB"></canvas>
+          <div class="sc-tip" id="spRangeTip"></div>
+        </div>
+      </div>
+    </div>
+
+    ${spPerMatchTable(tm)}
+  `;
+
+  drawSpHeatmap('shoot', tm, env);
+  drawSpHeatmap('pass', tm, env);
+  drawSpTrend(tm, env);
+  drawSpPhase(tm, env);
+  drawSpRange(tm, env);
+
+  $('spNote').innerHTML =
+    `Field heatmaps use alliance perspective (own wall on left, HUB crosshair at x = ${env.hub_pos_alliance?.[0] ?? 4.62} m with 2/3/4/5 m range rings). ` +
+    `White diamond = team mean ${mode === 'event' ? 'spot (overlaid on event hotspots)' : 'launch location'}. ` +
+    `Hover any chart or heatmap cell for exact match, distance, and coordinate readouts.`;
+}
+
+function spPerMatchTable(tm) {
+  const ms = tm.matches || [];
+  if (!ms.length) return '';
+  const head = `<tr><th>Match</th><th>Auto</th><th>Teleop</th><th>Total</th><th>Share</th><th title="Most balls launched in a 1 s window of this match">Peak rate</th><th>Shoot (vol)</th><th>Shots</th><th>Pass (vol)</th><th>Passes</th><th>Range</th><th>TBA</th></tr>`;
+  const rows = ms.map(m => `<tr>
+    <td>${esc(matchLabel(m))} ${allianceChip(m)}</td>
+    <td>${num(m.auto_points, 1)}</td>
+    <td>${num(m.teleop_points, 1)}</td>
+    <td><b>${num(m.total_points, 1)}</b></td>
+    <td>${pct(m.alliance_share)}</td>
+    <td>${m.peak_fire_rate_bps != null ? num(m.peak_fire_rate_bps, 0) + '/s' : '—'}</td>
+    <td>${fmtS(m.shooting_s)} (${m.n_shot_volleys ?? 0})</td>
+    <td>${m.shots_counted ?? 0}</td>
+    <td>${fmtS(m.passing_s)} (${m.n_pass_volleys ?? 0})</td>
+    <td>${m.passes_counted ?? 0}</td>
+    <td>${m.shoot_dist_mean_m != null ? num(m.shoot_dist_mean_m, 2) + ' m' : '—'}</td>
+    <td>${m.reconciled_with_tba ? '✓' : 'OCR'}</td>
+  </tr>`).join('');
+  return `<details class="sc-details"><summary>Per-match shooting &amp; passing breakdown (${ms.length} matches)</summary><div style="overflow-x:auto"><table class="sc-table" style="width:100%"><thead>${head}</thead><tbody>${rows}</tbody></table></div></details>`;
+}
+
+function drawSpHeatmap(kind, tm, env) {
+  const isShoot = kind === 'shoot';
+  const wrap = $(isShoot ? 'spShootWrap' : 'spPassWrap');
+  const cv = $(isShoot ? 'spShootHeat' : 'spPassHeat');
+  const tip = $(isShoot ? 'spShootTip' : 'spPassTip');
+  if (!wrap || !cv) return;
+  const field = S.field[S.year] || {};
+  const g = env.grid || {cell_m: 0.5, field_m: fieldDims()};
+  const [L, W] = g.field_m || fieldDims();
+  const cell = g.cell_m || 0.5;
+  const cssW = Math.max(220, wrap.clientWidth);
+  const mp = makeMapper(field, L, W, cssW, 0);
+  const ctx = sizeCanvas(cv, cssW, mp.cssH);
+
+  ctx.fillStyle = '#0e1320'; ctx.fillRect(0, 0, mp.cssW, mp.cssH);
+  if (field.grey) ctx.drawImage(field.grey, 0, 0, mp.cssW, mp.cssH);
+
+  // Zone dividers
+  const z = env.zones || {own_max_x: L / 3, opp_min_x: 2 * L / 3};
+  ctx.strokeStyle = 'rgba(232,234,240,0.30)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+  for (const zx of [z.own_max_x, z.opp_min_x]) {
+    const [hx] = mp.to(zx, 0);
+    ctx.beginPath(); ctx.moveTo(hx, 0); ctx.lineTo(hx, mp.cssH); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // HUB distance rings (2m, 3m, 4m, 5m) on shooting map
+  const [hubAx, hubAy] = env.hub_pos_alliance || [4.62, W / 2];
+  const [hcx, hcy] = mp.to(hubAx, hubAy);
+  const pxPerM = Math.abs(mp.to(1, 0)[0] - mp.to(0, 0)[0]);
+  if (isShoot) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(251,191,36,0.22)'; ctx.setLineDash([2, 4]); ctx.lineWidth = 1;
+    ctx.font = '600 9px Inter, system-ui, sans-serif'; ctx.fillStyle = 'rgba(251,191,36,0.55)';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    for (const rM of [2, 3, 4, 5]) {
+      const rPx = rM * pxPerM;
+      ctx.beginPath(); ctx.arc(hcx, hcy, rPx, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
+      const lx = hcx - rPx + 10;
+      if (lx > 12) ctx.fillText(`${rM}m`, hcx - rPx + 2, hcy - 2);
+    }
+    ctx.restore();
+  }
+
+  // Heatmap cells
+  const mode = $('spMapMode').value;
+  const cells = mode === 'event'
+    ? ((isShoot ? env.event_summary?.shoot_cells : env.event_summary?.pass_cells) || [])
+    : ((isShoot ? tm.shoot_cells : tm.pass_cells) || []);
+  const ramp = isShoot ? SHOOT_SEQ : PASS_SEQ;
+  const vals = cells.map(c => c[2]).filter(v => v > 0).sort((a, b) => a - b);
+  const totalV = vals.reduce((a, b) => a + b, 0) || 1;
+  const vmax = vals.length ? vals[Math.min(vals.length - 1, Math.floor(0.96 * (vals.length - 1)))] : 1;
+
+  for (const [ix, iy, v] of cells) {
+    if (v <= 0) continue;
+    const t = Math.sqrt(Math.min(1, v / Math.max(1e-6, vmax)));
+    const [x0, y0] = mp.to(ix * cell, Math.min(W, (iy + 1) * cell));
+    const [x1, y1] = mp.to(Math.min(L, (ix + 1) * cell), iy * cell);
+    ctx.globalAlpha = 0.35 + 0.58 * t;
+    ctx.fillStyle = rampColour(ramp, t);
+    ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+  }
+  ctx.globalAlpha = 1;
+
+  // Optional individual volley markers
+  const showDots = $('optSpDots').checked;
+  if (showDots && mode === 'team') {
+    const vols = (isShoot ? tm.shoot_volleys : tm.pass_volleys) || [];
+    for (const v of vols) {
+      const [vx, vy] = mp.to(v[0], v[1]);
+      const rad = Math.max(2.5, Math.min(7, 2.2 + Math.sqrt(v[2] || 0.5) * 1.4));
+      ctx.beginPath(); ctx.arc(vx, vy, rad, 0, Math.PI * 2);
+      ctx.fillStyle = isShoot ? 'rgba(255,230,130,0.45)' : 'rgba(153,246,228,0.45)';
+      ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = isShoot ? '#fbbf24' : '#2dd4bf'; ctx.stroke();
+    }
+  }
+
+  // HUB target crosshair
+  ctx.save();
+  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(hcx, hcy, 5.5, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(hcx - 8, hcy); ctx.lineTo(hcx + 8, hcy); ctx.moveTo(hcx, hcy - 8); ctx.lineTo(hcx, hcy + 8); ctx.stroke();
+  ctx.font = '700 8.5px Inter, system-ui, sans-serif'; ctx.fillStyle = '#fde68a';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillText('HUB', hcx, hcy + 8);
+  ctx.restore();
+
+  // Mean team spot diamond
+  const mpos = isShoot ? tm.mean_shoot_pos : tm.mean_pass_pos;
+  if (mpos && mpos.length >= 2) {
+    const [mx, my] = mp.to(mpos[0], mpos[1]);
+    ctx.save(); ctx.translate(mx, my); ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(-4.5, -4.5, 9, 9);
+    ctx.lineWidth = 2; ctx.strokeStyle = isShoot ? '#d97706' : '#0d9488'; ctx.strokeRect(-4.5, -4.5, 9, 9);
+    ctx.restore();
+  }
+
+  // Own wall stripe
+  const [wx] = mp.to(0, 0);
+  ctx.fillStyle = 'rgba(232,234,240,0.55)'; ctx.fillRect(wx, 0, 3, mp.cssH);
+
+  // Interactive hover tooltip
+  const cellMap = new Map(cells.map(c => [`${c[0]},${c[1]}`, c[2]]));
+  cv.onmousemove = e => {
+    const r = cv.getBoundingClientRect();
+    const cx = e.clientX - r.left, cy = e.clientY - r.top;
+    const [fx, fy] = mp.from(cx, cy);
+    const ix = Math.floor(fx / cell), iy = Math.floor(fy / cell);
+    const hit = cellMap.get(`${ix},${iy}`) || 0;
+    const dHub = Math.hypot(fx - hubAx, fy - hubAy);
+    tip.innerHTML = `<b>(${fx.toFixed(1)} m, ${fy.toFixed(1)} m)</b> · ${dHub.toFixed(2)} m from HUB<br>` +
+      (hit > 0 ? `${hit.toFixed(0)} ${isShoot ? 'shot' : 'pass'} samples (${(100 * hit / totalV).toFixed(1)}% of map)` : `No ${isShoot ? 'shooting' : 'passing'} samples here`);
+    clampTip(tip, wrap, cx, cy);
+  };
+  cv.onmouseleave = () => { tip.style.display = 'none'; };
+}
+
+function drawSpTrend(tm, env) {
+  const wrap = $('spTrendWrap'), cv = $('spTrendCanvas'), tip = $('spTrendTip');
+  if (!wrap || !cv) return;
+  const ms = tm.matches || [];
+  const overlay = $('spTrendOverlay').value;
+  const legEl = $('spTrendLegLbl');
+  if (legEl) legEl.textContent = overlay === 'pass' ? 'Passing s' : overlay === 'share' ? 'Alliance %' : 'Peak fire rate';
+
+  const cssW = Math.max(240, wrap.clientWidth), cssH = 205;
+  const ctx = sizeCanvas(cv, cssW, cssH);
+  ctx.fillStyle = '#0e1320'; ctx.fillRect(0, 0, cssW, cssH);
+  if (!ms.length) return;
+
+  const pad = {l: 36, r: 38, t: 16, b: 28};
+  const pw = cssW - pad.l - pad.r, ph = cssH - pad.t - pad.b;
+  const maxPts = Math.max(20, ...ms.map(m => m.total_points || 0), env.event_summary?.mean_total_points || 0) * 1.12;
+  const lineVal = m => overlay === 'pass' ? (m.passing_s ?? null)
+    : overlay === 'share' ? (m.alliance_share != null ? m.alliance_share * 100 : null)
+    : (m.peak_fire_rate_bps ?? null);
+  const lVals = ms.map(lineVal).filter(v => v != null);
+  const maxLine = Math.max(overlay === 'share' ? 60 : 5, ...lVals) * 1.18;
+  const toY = v => pad.t + ph - (v / maxPts) * ph;
+  const toYL = v => pad.t + ph - (v / maxLine) * ph;
+
+  // Horizontal grid + Y ticks
+  ctx.strokeStyle = 'rgba(160,168,192,0.12)'; ctx.lineWidth = 1;
+  ctx.font = '10px Inter, system-ui, sans-serif';
+  for (let i = 0; i <= 4; i++) {
+    const f = i / 4, gy = pad.t + f * ph;
+    ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(pad.l + pw, gy); ctx.stroke();
+    ctx.fillStyle = '#8a93a8'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(Math.round(maxPts * (1 - f))), pad.l - 5, gy);
+    ctx.fillStyle = '#f472b6'; ctx.textAlign = 'left';
+    const lv = maxLine * (1 - f);
+    ctx.fillText(overlay === 'share' ? `${Math.round(lv)}%` : overlay === 'pass' ? `${lv.toFixed(0)}s` : `${lv.toFixed(1)}`, pad.l + pw + 4, gy);
+  }
+
+  // Event average dashed line
+  const evAvg = env.event_summary?.mean_total_points;
+  if (evAvg != null && evAvg > 0) {
+    const ey = toY(evAvg);
+    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(232,234,240,0.32)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad.l, ey); ctx.lineTo(pad.l + pw, ey); ctx.stroke();
+    ctx.fillStyle = 'rgba(232,234,240,0.55)'; ctx.font = '9px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText(`ev avg ${evAvg.toFixed(0)}`, pad.l + pw - 2, ey - 2);
+    ctx.restore();
+  }
+
+  // Bars
+  const slotW = pw / ms.length;
+  const barW = Math.max(4, Math.min(26, slotW * 0.66));
+  const labelStride = Math.max(1, Math.ceil(ms.length / Math.floor(pw / 32)));
+  const cols = [];
+  ms.forEach((m, i) => {
+    const cx = pad.l + (i + 0.5) * slotW;
+    const x0 = cx - barW / 2;
+    const a = m.auto_points || 0, t = m.teleop_points || 0, tot = a + t;
+    const yBase = pad.t + ph;
+    const yAuto = toY(a), yTot = toY(tot);
+    ctx.fillStyle = '#3987e5';
+    ctx.fillRect(x0, yAuto, barW, Math.max(0, yBase - yAuto));
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(x0, yTot, barW, Math.max(0, yAuto - yTot));
+    if (i % labelStride === 0 || i === ms.length - 1) {
+      ctx.fillStyle = '#8a93a8'; ctx.font = '9.5px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(matchLabel(m), cx, pad.t + ph + 6);
+    }
+    cols.push({m, cx, x0: pad.l + i * slotW, x1: pad.l + (i + 1) * slotW});
+  });
+
+  // Overlay line
+  ctx.beginPath();
+  let started = false;
+  ms.forEach((m, i) => {
+    const lv = lineVal(m);
+    if (lv == null) { started = false; return; }
+    const cx = pad.l + (i + 0.5) * slotW, cy = toYL(lv);
+    if (!started) { ctx.moveTo(cx, cy); started = true; } else ctx.lineTo(cx, cy);
+  });
+  ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 2; ctx.stroke();
+  ms.forEach((m, i) => {
+    const lv = lineVal(m);
+    if (lv == null) return;
+    const cx = pad.l + (i + 0.5) * slotW, cy = toYL(lv);
+    ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+    ctx.fillStyle = '#f472b6'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = '#0e1320'; ctx.stroke();
+  });
+
+  cv.onmousemove = e => {
+    const r = cv.getBoundingClientRect();
+    const cx = e.clientX - r.left, cy = e.clientY - r.top;
+    const hit = cols.find(c => cx >= c.x0 && cx <= c.x1);
+    if (!hit) { tip.style.display = 'none'; return; }
+    const m = hit.m;
+    tip.innerHTML = `<b>${esc(matchLabel(m))}</b> · ${m.alliance === 'red' ? 'Red' : 'Blue'}${m.station ? ' ' + m.station : ''}<br>` +
+      `<b>${num(m.total_points, 1)} pts</b> (Auto ${num(m.auto_points, 1)} · Teleop ${num(m.teleop_points, 1)}) · ${pct(m.alliance_share)} of alliance<br>` +
+      `Peak ${m.peak_fire_rate_bps != null ? num(m.peak_fire_rate_bps, 0) + ' b/s' : '—'} (avg scored ${m.fire_rate_bps != null ? num(m.fire_rate_bps, 1) + '/s' : '—'}) · Shoot ${fmtS(m.shooting_s)} (${m.shots_counted}b) · Pass ${fmtS(m.passing_s)} (${m.passes_counted}b)`;
+    clampTip(tip, wrap, cx, cy);
+  };
+  cv.onmouseleave = () => { tip.style.display = 'none'; };
+}
+
+function drawSpPhase(tm, env) {
+  const wrap = $('spPhaseWrap'), cv = $('spPhaseCanvas'), tip = $('spPhaseTip');
+  if (!wrap || !cv) return;
+  const shifts = env.shifts || ['auto', 'transition', 'shift1', 'shift2', 'shift3', 'shift4', 'endgame'];
+  const tmSh = tm.shift_points || {};
+  const evSh = env.event_summary?.shift_points_avg || {};
+
+  const cssW = Math.max(220, wrap.clientWidth), cssH = 205;
+  const ctx = sizeCanvas(cv, cssW, cssH);
+  ctx.fillStyle = '#0e1320'; ctx.fillRect(0, 0, cssW, cssH);
+
+  const pad = {l: 34, r: 10, t: 18, b: 28};
+  const pw = cssW - pad.l - pad.r, ph = cssH - pad.t - pad.b;
+  const maxV = Math.max(10, ...shifts.map(s => Math.max(tmSh[s] || 0, evSh[s] || 0))) * 1.18;
+  const toY = v => pad.t + ph - (v / maxV) * ph;
+
+  ctx.strokeStyle = 'rgba(160,168,192,0.12)'; ctx.lineWidth = 1;
+  ctx.font = '10px Inter, system-ui, sans-serif'; ctx.fillStyle = '#8a93a8';
+  for (let i = 0; i <= 4; i++) {
+    const f = i / 4, gy = pad.t + f * ph;
+    ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(pad.l + pw, gy); ctx.stroke();
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(Math.round(maxV * (1 - f))), pad.l - 5, gy);
+  }
+
+  const slotW = pw / shifts.length;
+  const bw = Math.max(5, Math.min(16, slotW * 0.34));
+  const hits = [];
+  shifts.forEach((sk, i) => {
+    const cx = pad.l + (i + 0.5) * slotW;
+    const tv = tmSh[sk] || 0, ev = evSh[sk] || 0;
+    const yBase = pad.t + ph;
+    // Event bar (right) & Team bar (left)
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(cx + 1, toY(ev), bw, Math.max(0, yBase - toY(ev)));
+    ctx.fillStyle = sk === 'auto' ? '#3987e5' : sk === 'endgame' ? '#199e70' : '#f59e0b';
+    ctx.fillRect(cx - bw - 1, toY(tv), bw, Math.max(0, yBase - toY(tv)));
+    if (tv >= 1) {
+      ctx.fillStyle = '#e8eaf0'; ctx.font = '600 9px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText(tv >= 10 ? tv.toFixed(0) : tv.toFixed(1), cx - bw / 2 - 1, toY(tv) - 2);
+    }
+    ctx.fillStyle = '#8a93a8'; ctx.font = '9.5px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(SHIFT_SHORT[sk] || sk, cx, pad.t + ph + 6);
+    hits.push({sk, tv, ev, x0: pad.l + i * slotW, x1: pad.l + (i + 1) * slotW});
+  });
+
+  cv.onmousemove = e => {
+    const r = cv.getBoundingClientRect();
+    const cx = e.clientX - r.left, cy = e.clientY - r.top;
+    const hit = hits.find(h => cx >= h.x0 && cx <= h.x1);
+    if (!hit) { tip.style.display = 'none'; return; }
+    const diff = hit.tv - hit.ev;
+    tip.innerHTML = `<b>${esc(SHIFT_SHORT[hit.sk] || hit.sk)}</b><br>` +
+      `Team ${tm.team_number}: <b>${hit.tv.toFixed(1)} pts/m</b><br>` +
+      `Event avg: ${hit.ev.toFixed(1)} pts/m (${diff >= 0 ? '+' : ''}${diff.toFixed(1)})`;
+    clampTip(tip, wrap, cx, cy);
+  };
+  cv.onmouseleave = () => { tip.style.display = 'none'; };
+}
+
+function drawSpRange(tm, env) {
+  const wrap = $('spRangeWrap'), cv = $('spRangeCanvas'), tip = $('spRangeTip');
+  if (!wrap || !cv) return;
+  const labels = env.dist_bins_m || ['0–1m','1–2m','2–3m','3–4m','4–5m','5–6m','6–7m','7m+'];
+  const tHist = tm.shoot_dist_hist || labels.map(() => 0);
+  const eHist = env.event_summary?.dist_hist || labels.map(() => 0);
+  const tSum = tHist.reduce((a, b) => a + b, 0);
+  const eSum = eHist.reduce((a, b) => a + b, 0) || 1;
+  const tFrac = tHist.map(v => tSum > 0 ? v / tSum : 0);
+  const eFrac = eHist.map(v => v / eSum);
+
+  const cssW = Math.max(210, wrap.clientWidth), cssH = 205;
+  const ctx = sizeCanvas(cv, cssW, cssH);
+  ctx.fillStyle = '#0e1320'; ctx.fillRect(0, 0, cssW, cssH);
+
+  const pad = {l: 34, r: 10, t: 18, b: 28};
+  const pw = cssW - pad.l - pad.r, ph = cssH - pad.t - pad.b;
+  if (!tSum) {
+    ctx.fillStyle = '#8a93a8'; ctx.font = '12px Inter, system-ui, sans-serif';
+    ctx.fillText('No shooting range samples.', pad.l, pad.t + 26);
+    return;
+  }
+  const maxF = Math.max(0.20, ...tFrac, ...eFrac) * 1.15;
+  const toY = f => pad.t + ph - (f / maxF) * ph;
+
+  ctx.strokeStyle = 'rgba(160,168,192,0.12)'; ctx.lineWidth = 1;
+  ctx.font = '10px Inter, system-ui, sans-serif'; ctx.fillStyle = '#8a93a8';
+  for (let i = 0; i <= 4; i++) {
+    const f = i / 4, gy = pad.t + f * ph;
+    ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(pad.l + pw, gy); ctx.stroke();
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText(`${Math.round(maxF * (1 - f) * 100)}%`, pad.l - 5, gy);
+  }
+
+  const slotW = pw / labels.length;
+  const bw = Math.max(6, slotW * 0.68);
+  const hits = [];
+  labels.forEach((lbl, i) => {
+    const cx = pad.l + (i + 0.5) * slotW;
+    const yBase = pad.t + ph;
+    ctx.fillStyle = 'rgba(245,158,11,0.82)';
+    ctx.fillRect(cx - bw / 2, toY(tFrac[i]), bw, Math.max(0, yBase - toY(tFrac[i])));
+    ctx.fillStyle = '#8a93a8'; ctx.font = '9px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(lbl.replace('m', ''), cx, pad.t + ph + 6);
+    hits.push({lbl, tf: tFrac[i], ef: eFrac[i], n: tHist[i], x0: pad.l + i * slotW, x1: pad.l + (i + 1) * slotW});
+  });
+
+  // Event distribution line
+  ctx.beginPath();
+  labels.forEach((_, i) => {
+    const cx = pad.l + (i + 0.5) * slotW, cy = toY(eFrac[i]);
+    if (i === 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
+  });
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.8; ctx.stroke();
+
+  // Mean range vertical marker
+  if (tm.shoot_dist_mean_m != null) {
+    const xm = pad.l + (Math.min(labels.length - 0.1, Math.max(0, tm.shoot_dist_mean_m)) / labels.length) * pw;
+    ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(xm, pad.t); ctx.lineTo(xm, pad.t + ph); ctx.stroke();
+    ctx.fillStyle = '#fde68a'; ctx.font = '700 9.5px Inter, system-ui, sans-serif';
+    ctx.textAlign = xm > pad.l + pw * 0.72 ? 'right' : 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(`avg ${tm.shoot_dist_mean_m.toFixed(2)}m`, xm + (xm > pad.l + pw * 0.72 ? -4 : 4), pad.t + 2);
+    ctx.restore();
+  }
+
+  cv.onmousemove = e => {
+    const r = cv.getBoundingClientRect();
+    const cx = e.clientX - r.left, cy = e.clientY - r.top;
+    const hit = hits.find(h => cx >= h.x0 && cx <= h.x1);
+    if (!hit) { tip.style.display = 'none'; return; }
+    tip.innerHTML = `<b>${esc(hit.lbl)} from HUB</b><br>` +
+      `Team ${tm.team_number}: <b>${(hit.tf * 100).toFixed(1)}%</b> (${hit.n} samples)<br>` +
+      `Event avg: ${(hit.ef * 100).toFixed(1)}%`;
+    clampTip(tip, wrap, cx, cy);
+  };
+  cv.onmouseleave = () => { tip.style.display = 'none'; };
+}
+
+$('optSpDots').addEventListener('change', renderShootingPassing);
+$('spMapMode').addEventListener('change', renderShootingPassing);
+$('spTrendOverlay').addEventListener('change', () => {
+  const env = spEnv(), tm = spTeam();
+  if (env && tm) drawSpTrend(tm, env);
+});
+
+// ------------------------------------------------------------------ defense types visuals
+// ---- defense types visuals: everything for the Defense types event box and team panel.
+// Event box under the rankings table (#dtEventBox, Defense types tab only) and the team
+// panel (#dtPanel). Type colours are fixed and CVD-checked on the dark surface: always
+// this order; text stays in the normal inks, a swatch beside it carries identity.
+const DT_COLOR = {crossing: '#d97706', zone: '#0ea5e9', neutral: '#199e70'};
+const DT_TYPES = ['crossing', 'zone', 'neutral'];
+const DT_NAME = {crossing: 'Crossing', zone: 'Zone', neutral: 'Neutral'};
+const DT_SURF = '#0e1320';                       // canvas surface, as the other charts here
+const DT_TEXT = '#dce3f0', DT_MUTED = '#8a93a8', DT_FAINT = 'rgba(138,147,168,0.45)';
+const DT_GRID = 'rgba(160,168,192,0.12)';
+const DT_FONT = 'Inter, system-ui, sans-serif';
+const DT_CLOCK_DEFAULT = {auto_s: 20, teleop_s: 140};
+const DT_LEVEL = {qm: 0, ef: 1, qf: 2, sf: 3, f: 4};
+const DT_CROSS_NAME = {clean: 'Clean', blocked: 'Blocked', nearby: 'Opponent nearby'};
+S.dtWhere = 'defender';   // event maps: 'defender' | 'target'
+S.dtRole = 'gave';        // team map: 'gave' (played) | 'got' (received)
+
+function dtEnv() { const e = S.rank.defense_types; return e && !e.error ? e : null; }
+function dtTeam() { const e = dtEnv(); return e && e.teams ? e.teams[String(S.team)] || null : null; }
+
+// -- pure helpers
+function dtClockOf(env) {
+  const c = env && env.event_summary && env.event_summary.clock;
+  return c && c.auto_s != null && c.teleop_s > 0 ? c : DT_CLOCK_DEFAULT;
+}
+// Scoreboard teleop clock at match time t (s since auto start): "m:ss" remaining.
+function dtClock(t, clk) {
+  const rem = Math.max(0, Math.round(clk.auto_s + clk.teleop_s - t));
+  return `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}`;
+}
+function dtClockRange(t0, t1, clk) {
+  return t0 == null ? '' : t1 == null || dtClock(t0, clk) === dtClock(t1, clk)
+    ? `${dtClock(t0, clk)} left` : `${dtClock(t0, clk)} to ${dtClock(t1, clk)} left`;
+}
+function dtMatchCmp(a, b) {
+  const la = DT_LEVEL[(a.comp_level || '').toLowerCase()] ?? 9, lb = DT_LEVEL[(b.comp_level || '').toLowerCase()] ?? 9;
+  return la - lb || (a.set_number || 0) - (b.set_number || 0) || (a.match_number || 0) - (b.match_number || 0)
+    || String(a.match_key || '').localeCompare(String(b.match_key || ''));
+}
+function dtPercentile(arr, p) {
+  const s = arr.filter(v => v != null && Number.isFinite(v)).sort((a, b) => a - b);
+  if (!s.length) return null;
+  const i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i);
+  return s[lo] + (s[hi] - s[lo]) * (i - lo);
+}
+// x-axis cap for the crossings strip: the larger of 8 s and the 95th percentile, rounded up.
+function dtStripCap(durs) { return Math.max(8, Math.ceil(dtPercentile(durs, 0.95) ?? 0)); }
+// Deterministic jitter in [-1, 1] from a key (FNV-1a), so dots stay put across redraws.
+function dtJitter(key) {
+  let h = 2166136261;
+  const s = String(key);
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 2001) / 1000 - 1;
+}
+// Round axis maximum and tick step for 0..v with about n ticks.
+function dtNiceScale(v, n = 4) {
+  const m = Math.max(v || 0, 1);
+  const raw = m / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(k => k * p).find(s => s >= raw - 1e-9);
+  return {step, max: Math.ceil(m / step - 1e-9) * step};
+}
+// Stacked segments from x0 at k px per unit: [{type, v, x0, x1}] (zero-width ones dropped).
+function dtStack(vals, x0, k) {
+  const out = [];
+  let x = x0;
+  for (const type of DT_TYPES) {
+    const v = Math.max(0, vals[type] || 0);
+    if (v > 0) { out.push({type, v, x0: x, x1: x + v * k}); x += v * k; }
+  }
+  return out;
+}
+function dtHexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function dtMix(a, b, t) {
+  const A = dtHexRgb(a), B = dtHexRgb(b);
+  return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`;
+}
+// Single-hue ramp from the type colour: dark (few seconds) -> type colour -> pale (most).
+const DT_RAMPS = {};
+function dtRamp(hex) {
+  if (DT_RAMPS[hex]) return DT_RAMPS[hex];
+  const r = [];
+  for (let i = 0; i < 10; i++) {
+    const t = i / 9;
+    r.push(t < 0.6 ? dtMix(DT_SURF, hex, 0.35 + 0.65 * t / 0.6) : dtMix(hex, '#ffffff', (t - 0.6) / 0.4 * 0.55));
+  }
+  return (DT_RAMPS[hex] = r);
+}
+function dtCrossKind(c) { return c.blocked ? 'blocked' : c.clean ? 'clean' : 'nearby'; }
+function dtWhoRows(env) {
+  return Object.values(env.teams || {})
+    .filter(t => t.def_s_per_match != null && !t.low_data && t.def_s_per_match > 0)
+    .sort((a, b) => b.def_s_per_match - a.def_s_per_match || a.team_number - b.team_number)
+    .slice(0, 15);
+}
+function dtWhoVals(t) {
+  return {crossing: t.crossing_s_per_match, zone: t.zone_s_per_match, neutral: t.neutral_s_per_match};
+}
+function dtCostRows(env) {
+  return Object.values(env.teams || {})
+    .filter(t => t.cross_clean_s != null && t.cross_blocked_s != null && (t.cross_blocked_n ?? 0) >= 3)
+    .sort((a, b) => (b.cross_delay_s ?? -1e9) - (a.cross_delay_s ?? -1e9) || a.team_number - b.team_number)
+    .slice(0, 20);
+}
+function dtStripData(tm) {
+  const rows = {clean: [], blocked: [], nearby: []};
+  let any = false;
+  for (const m of tm.matches || []) {
+    if (Array.isArray(m.crossings)) any = true;
+    if (m.counted === false) continue;
+    for (const c of m.crossings || []) {
+      if (c && c.dur != null && Number.isFinite(c.dur)) rows[dtCrossKind(c)].push({m, c});
+    }
+  }
+  return {rows, any};
+}
+
+// -- drawing helpers
+function dtRoundRect(ctx, x, y, w, h, r) {   // r = [tl, tr, br, bl]
+  const lim = Math.max(0, Math.min(w / 2, h / 2));
+  const [tl, tr, br, bl] = r.map(v => Math.min(v, lim));
+  ctx.beginPath();
+  ctx.moveTo(x + tl, y);
+  ctx.lineTo(x + w - tr, y); ctx.arcTo(x + w, y, x + w, y + tr, tr);
+  ctx.lineTo(x + w, y + h - br); ctx.arcTo(x + w, y + h, x + w - br, y + h, br);
+  ctx.lineTo(x + bl, y + h); ctx.arcTo(x, y + h, x, y + h - bl, bl);
+  ctx.lineTo(x, y + tl); ctx.arcTo(x, y, x + tl, y, tl);
+  ctx.closePath();
+}
+let dtHatchTile = null;
+function dtHatch(ctx) {        // crossing colour, diagonal stripes: "hold" (target hidden)
+  if (!dtHatchTile) {
+    const d = window.devicePixelRatio || 1, n = Math.round(6 * d);
+    dtHatchTile = document.createElement('canvas');
+    dtHatchTile.width = n; dtHatchTile.height = n;
+    const g = dtHatchTile.getContext('2d');
+    g.fillStyle = 'rgba(217,119,6,0.28)'; g.fillRect(0, 0, n, n);
+    g.strokeStyle = DT_COLOR.crossing; g.lineWidth = 1.6 * d;
+    g.beginPath();
+    for (const o of [-n, 0, n]) { g.moveTo(o, n); g.lineTo(o + n, 0); }
+    g.stroke();
+  }
+  const pat = ctx.createPattern(dtHatchTile, 'repeat');
+  if (pat && pat.setTransform && typeof DOMMatrix !== 'undefined') {
+    const d = window.devicePixelRatio || 1;
+    pat.setTransform(new DOMMatrix([1 / d, 0, 0, 1 / d, 0, 0]));
+  }
+  return pat || DT_COLOR.crossing;
+}
+function dtFill(ctx, type, hidden) {
+  return hidden ? dtHatch(ctx) : DT_COLOR[type] || DT_MUTED;
+}
+function dtText(ctx, s, x, y, o = {}) {
+  ctx.font = o.font || `10px ${DT_FONT}`;
+  ctx.fillStyle = o.colour || DT_MUTED;
+  ctx.textAlign = o.align || 'left';
+  ctx.textBaseline = o.base || 'middle';
+  ctx.fillText(s, x, y);
+}
+function dtNoData(ctx, msg, x, y, align = 'left') {
+  dtText(ctx, msg, x, y, {font: `12px ${DT_FONT}`, align});
+}
+// Thin vertical x grid with tick labels below; the last tick carries the unit.
+function dtXGrid(ctx, x0, k, sc, yTop, yBot, unit) {
+  ctx.strokeStyle = DT_GRID; ctx.lineWidth = 1;
+  const n = Math.round(sc.max / sc.step);
+  for (let i = 0; i <= n; i++) {
+    const v = i * sc.step, x = Math.round(x0 + v * k) + 0.5;
+    ctx.beginPath(); ctx.moveTo(x, yTop); ctx.lineTo(x, yBot); ctx.stroke();
+    const lbl = `${+v.toFixed(2)}${i === n ? ` ${unit}` : ''}`;
+    dtText(ctx, lbl, x, yBot + 4, {align: i === n ? 'right' : 'center', base: 'top', font: `9.5px ${DT_FONT}`});
+  }
+}
+function dtFieldBase(cv, wrap, L, W, minW) {
+  const field = S.field[S.year] || {};
+  const cssW = Math.max(minW, wrap.clientWidth);
+  const mp = makeMapper(field, L, W, cssW, 0);
+  const ctx = sizeCanvas(cv, cssW, mp.cssH);
+  ctx.fillStyle = DT_SURF; ctx.fillRect(0, 0, mp.cssW, mp.cssH);
+  if (field.grey) ctx.drawImage(field.grey, 0, 0, mp.cssW, mp.cssH);
+  return {ctx, mp};
+}
+// Dashed zone line + barrier (own side, labelled); both=true adds the opponent's side.
+function dtZoneLines(ctx, mp, zones, L, both) {
+  if (!zones || zones.alliance_zone_x == null || zones.barrier_far_x == null) return;
+  const lines = [[zones.alliance_zone_x, 'zone line', 'right'], [zones.barrier_far_x, 'barrier', 'left']];
+  if (both) lines.push([L - zones.alliance_zone_x, null], [L - zones.barrier_far_x, null]);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(232,234,240,0.32)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+  for (const [zx, lbl, side] of lines) {
+    const [x] = mp.to(zx, 0);
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, mp.cssH); ctx.stroke();
+    if (lbl) dtText(ctx, lbl, x + (side === 'right' ? -3 : 3), 3,
+                    {align: side, base: 'top', font: `8.5px ${DT_FONT}`, colour: 'rgba(232,234,240,0.62)'});
+  }
+  ctx.restore();
+}
+function dtWallStripe(ctx, mp) {
+  const [wx] = mp.to(0, 0);
+  ctx.fillStyle = 'rgba(232,234,240,0.55)'; ctx.fillRect(wx, 0, 3, mp.cssH);
+}
+// Hit test over rectangles {x0, x1, y0, y1}, grown by pad px; the smallest match wins.
+function dtHitRect(hits, cx, cy, pad = 3) {
+  let best = null, bestA = Infinity;
+  for (const h of hits) {
+    if (cx < h.x0 - pad || cx > h.x1 + pad || cy < h.y0 - pad || cy > h.y1 + pad) continue;
+    const a = (h.x1 - h.x0 + 2 * pad) * (h.y1 - h.y0 + 2 * pad);
+    if (a < bestA) { bestA = a; best = h; }
+  }
+  return best;
+}
+function dtHitDot(hits, cx, cy) {
+  let best = null, bestD = Infinity;
+  for (const h of hits) {
+    const d = Math.hypot(cx - h.cx, cy - h.cy);
+    if (d <= h.r + 3 && d < bestD) { bestD = d; best = h; }
+  }
+  return best;
+}
+function dtBindTip(cv, wrap, tip, find, html, onClick) {
+  const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.onmousemove = e => {
+    const [cx, cy] = at(e), hit = find(cx, cy);
+    cv.style.cursor = hit && onClick ? 'pointer' : 'default';
+    if (!hit) { tip.style.display = 'none'; return; }
+    tip.innerHTML = html(hit);
+    clampTip(tip, wrap, cx, cy);
+  };
+  cv.onmouseleave = () => { tip.style.display = 'none'; };
+  cv.onclick = onClick ? e => { const hit = find(...at(e)); if (hit) onClick(hit); } : null;
+}
+function dtSwatch(type, hidden) {
+  return `<i class="dt-sw${hidden ? ' dt-hatch' : ''}" style="${hidden ? '' : `background:${DT_COLOR[type] || DT_MUTED}`}"></i>`;
+}
+function dtTypeLegend(extra = '') {
+  return DT_TYPES.map(k => `<span class="sc-dot-leg"><i style="background:${DT_COLOR[k]}"></i>${DT_NAME[k]}</span>`).join('') + extra;
+}
+function dtSpm(v) { return v == null ? '—' : `${fmtS(v)}/match`; }
+function dtSplitHTML(vals) {
+  return DT_TYPES.map(k => `<span class="dt-split">${dtSwatch(k)}${DT_NAME[k]} ${num(vals[k], 1)}</span>`).join(' · ');
+}
+
+// -- A. event box
+function renderDtEvent() {
+  const env = dtEnv();
+  if (!env || $('dtEventBox').style.display === 'none') return;
+  $('dtEventLegend').innerHTML = dtTypeLegend();
+  drawDtWho(env);
+  drawDtWhere(env);
+  drawDtCost(env);
+}
+
+function drawDtWho(env) {
+  const wrap = $('dtWhoWrap'), cv = $('dtWhoCanvas'), tip = $('dtWhoTip');
+  const rows = dtWhoRows(env);
+  const rowH = 20, barH = 12, pad = {l: 46, r: 52, t: 6, b: 22};
+  const cssW = Math.max(280, wrap.clientWidth);
+  const cssH = rows.length ? pad.t + rows.length * rowH + pad.b : 46;
+  const ctx = sizeCanvas(cv, cssW, cssH);
+  ctx.fillStyle = DT_SURF; ctx.fillRect(0, 0, cssW, cssH);
+  tip.style.display = 'none';
+  if (!rows.length) {
+    dtNoData(ctx, 'No team with enough counted matches has labelled defense yet.', 12, cssH / 2);
+    dtBindTip(cv, wrap, tip, () => null, () => '');
+    return;
+  }
+  const pw = cssW - pad.l - pad.r, yBot = pad.t + rows.length * rowH;
+  const tot = t => Math.max(t.def_s_per_match || 0, dtStack(dtWhoVals(t), 0, 1).reduce((a, s) => a + s.v, 0));
+  const sc = dtNiceScale(Math.max(...rows.map(tot)), Math.max(2, Math.min(5, Math.floor(pw / 80))));
+  const k = pw / sc.max;
+  dtXGrid(ctx, pad.l, k, sc, pad.t, yBot, 's / match');
+  const hits = [];
+  rows.forEach((t, i) => {
+    const top = pad.t + i * rowH, y = top + (rowH - barH) / 2, sel = t.team_number === S.team;
+    if (sel) { ctx.fillStyle = 'rgba(59,130,246,0.14)'; ctx.fillRect(0, top, cssW, rowH); }
+    const segs = dtStack(dtWhoVals(t), pad.l, k);
+    const end = segs.length ? segs[segs.length - 1].x1 : pad.l;
+    if (end - pad.l >= 0.5) {
+      ctx.save();
+      dtRoundRect(ctx, pad.l, y, end - pad.l, barH, [0, 4, 4, 0]);
+      ctx.clip();
+      for (const s of segs) { ctx.fillStyle = DT_COLOR[s.type]; ctx.fillRect(s.x0, y, s.x1 - s.x0 + 0.5, barH); }
+      ctx.fillStyle = DT_SURF;   // 2 px gaps between segments
+      for (const s of segs.slice(0, -1)) ctx.fillRect(s.x1 - 1, y, 2, barH);
+      ctx.restore();
+    }
+    dtText(ctx, String(t.team_number), pad.l - 6, top + rowH / 2,
+           {align: 'right', colour: sel ? '#ffffff' : DT_TEXT, font: `${sel ? 700 : 600} 10.5px ${DT_FONT}`});
+    dtText(ctx, fmtS(t.def_s_per_match), end + 6, top + rowH / 2, {colour: DT_TEXT, font: `10px ${DT_FONT}`});
+    hits.push({t, x0: 0, x1: cssW, y0: top, y1: top + rowH});
+  });
+  dtBindTip(cv, wrap, tip, (cx, cy) => dtHitRect(hits, cx, cy, 0), h => {
+    const t = h.t;
+    return `<b>Team ${esc(t.team_number)}</b> · ${fmtS(t.def_s_per_match)}/match · main type ${esc(t.main_type || '—')}<br>` +
+      `${dtSplitHTML(dtWhoVals(t))} s/match<br>` +
+      `Holds ${fmtS(t.hold_s_per_match)}/match · ≥10 s of defense in ${t.matches_defending ?? '—'} of ${t.n_counted ?? '—'} counted matches`;
+  }, h => selectTeam(h.t.team_number));
+}
+
+function drawDtWhere(env) {
+  const where = env.event_summary && env.event_summary.where;
+  const has = !!(where && (where.defender || where.target));
+  $('dtWhereEmpty').style.display = has ? 'none' : '';
+  $('dtWhereMaps').style.display = has ? '' : 'none';
+  if (!has) return;
+  const set = (S.dtWhere === 'target' ? where.target : where.defender) || {};
+  for (const ty of DT_TYPES) drawDtWhereMap(ty, set[ty] || [], where, env.event_summary.zones);
+}
+
+function drawDtWhereMap(ty, cells, where, zones) {
+  const wrap = $(`dtWhereWrap-${ty}`), cv = $(`dtWhereCanvas-${ty}`), tip = $(`dtWhereTip-${ty}`);
+  if (!wrap || !cv) return;
+  const [L, W] = Array.isArray(where.field_m) && where.field_m.length >= 2 ? where.field_m : fieldDims();
+  const cell = where.cell_m || 0.5;
+  const {ctx, mp} = dtFieldBase(cv, wrap, L, W, 160);
+  const good = cells.filter(c => Array.isArray(c) && c.length >= 3 && c[2] > 0);
+  const vals = good.map(c => c[2]).sort((a, b) => a - b);
+  const total = vals.reduce((a, b) => a + b, 0);
+  $(`dtWhereTitle-${ty}`).innerHTML = `${dtSwatch(ty)}${DT_NAME[ty]} <small>· ${fmtS(total)}</small>`;
+  const vmax = vals.length ? vals[Math.min(vals.length - 1, Math.floor(0.96 * (vals.length - 1)))] : 1;
+  const ramp = dtRamp(DT_COLOR[ty]);
+  for (const [ix, iy, v] of good) {
+    const t = Math.sqrt(Math.min(1, v / Math.max(1e-6, vmax)));
+    const [x0, y0] = mp.to(ix * cell, Math.min(W, (iy + 1) * cell));
+    const [x1, y1] = mp.to(Math.min(L, (ix + 1) * cell), iy * cell);
+    ctx.globalAlpha = 0.45 + 0.5 * t;
+    ctx.fillStyle = rampColour(ramp, t);
+    ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+  }
+  ctx.globalAlpha = 1;
+  dtZoneLines(ctx, mp, zones, L, false);
+  dtWallStripe(ctx, mp);
+  if (!good.length) dtNoData(ctx, 'none labelled', mp.cssW / 2, mp.cssH / 2, 'center');
+  const cellMap = new Map(good.map(c => [`${c[0]},${c[1]}`, c[2]]));
+  dtBindTip(cv, wrap, tip, (cx, cy) => {
+    const [fx, fy] = mp.from(cx, cy);
+    if (fx < 0 || fy < 0 || fx > L || fy > W) return null;
+    return {fx, fy, v: cellMap.get(`${Math.floor(fx / cell)},${Math.floor(fy / cell)}`) || 0};
+  }, h => `<b>${DT_NAME[ty]}</b> · ${h.v > 0 ? `${h.v.toFixed(1)} s` : 'no seconds'} in this ${cell} m cell<br>` +
+          `(${h.fx.toFixed(1)} m, ${h.fy.toFixed(1)} m) from the defended robot's wall`);
+}
+
+function drawDtCost(env) {
+  const wrap = $('dtCostWrap'), cv = $('dtCostCanvas'), tip = $('dtCostTip');
+  const c = env.event_summary && env.event_summary.crossing;
+  $('dtCostSub').textContent = c
+    ? `Event: clean median ${fmtS(c.clean_median_s)} (${c.clean_n ?? 0} crossings), blocked median ${fmtS(c.blocked_median_s)} (${c.blocked_n ?? 0}); ` +
+      `paired delay ${fmtSigned(c.paired_delay_s)} over ${c.paired_teams ?? 0} teams.`
+    : '';
+  const rows = dtCostRows(env);
+  const rowH = 18, pad = {l: 46, r: 54, t: 6, b: 22};
+  const cssW = Math.max(280, wrap.clientWidth);
+  const cssH = rows.length ? pad.t + rows.length * rowH + pad.b : 46;
+  const ctx = sizeCanvas(cv, cssW, cssH);
+  ctx.fillStyle = DT_SURF; ctx.fillRect(0, 0, cssW, cssH);
+  tip.style.display = 'none';
+  if (!rows.length) {
+    dtNoData(ctx, 'No team has 3 or more blocked crossings yet.', 12, cssH / 2);
+    dtBindTip(cv, wrap, tip, () => null, () => '');
+    return;
+  }
+  const pw = cssW - pad.l - pad.r, yBot = pad.t + rows.length * rowH;
+  const sc = dtNiceScale(Math.max(...rows.map(t => Math.max(t.cross_clean_s, t.cross_blocked_s))),
+                         Math.max(2, Math.min(6, Math.floor(pw / 70))));
+  const k = pw / sc.max;
+  dtXGrid(ctx, pad.l, k, sc, pad.t, yBot, 's');
+  const hits = [];
+  rows.forEach((t, i) => {
+    const top = pad.t + i * rowH, y = top + rowH / 2, sel = t.team_number === S.team;
+    if (sel) { ctx.fillStyle = 'rgba(59,130,246,0.14)'; ctx.fillRect(0, top, cssW, rowH); }
+    const xc = pad.l + t.cross_clean_s * k, xb = pad.l + t.cross_blocked_s * k;
+    ctx.strokeStyle = 'rgba(220,227,240,0.35)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(xc, y); ctx.lineTo(xb, y); ctx.stroke();
+    for (const [x, col] of [[xc, DT_MUTED], [xb, DT_COLOR.crossing]]) {
+      ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = col; ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = DT_SURF; ctx.stroke();
+    }
+    dtText(ctx, String(t.team_number), pad.l - 6, y,
+           {align: 'right', colour: sel ? '#ffffff' : DT_TEXT, font: `${sel ? 700 : 600} 10.5px ${DT_FONT}`});
+    dtText(ctx, fmtSigned(t.cross_delay_s), pad.l + pw + 8, y, {colour: DT_TEXT});
+    hits.push({t, x0: 0, x1: cssW, y0: top, y1: top + rowH});
+  });
+  dtBindTip(cv, wrap, tip, (cx, cy) => dtHitRect(hits, cx, cy, 0), h => {
+    const t = h.t;
+    return `<b>Team ${esc(t.team_number)}</b> · own delay ${fmtSigned(t.cross_delay_s)}<br>` +
+      `Clean: ${fmtS(t.cross_clean_s)} median over ${t.cross_clean_n ?? 0} crossings<br>` +
+      `Blocked: ${fmtS(t.cross_blocked_s)} median over ${t.cross_blocked_n ?? 0} crossings`;
+  }, h => selectTeam(h.t.team_number));
+}
+
+$('dtWhereChips').addEventListener('click', e => {
+  const b = e.target.closest('.sc-chip[data-where]');
+  if (!b) return;
+  S.dtWhere = b.dataset.where;
+  $('dtWhereChips').querySelectorAll('.sc-chip').forEach(c => {
+    const on = c.dataset.where === S.dtWhere;
+    c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on));
+  });
+  const env = dtEnv();
+  if (env) drawDtWhere(env);
+});
+
+// -- B. team panel
+function renderDefenseTypes() {
+  const panel = $('dtPanel'), body = $('dtBody');
+  if (!S.metrics.includes('defense_types')) { panel.style.display = 'none'; return; }
+  panel.style.display = '';
+  $('dtTitle').textContent = S.team != null ? `Defense — ${S.team}` : 'Defense';
+  const env = S.rank.defense_types;
+  if (!env) {
+    $('dtSub').textContent = 'loading…';
+    body.innerHTML = '<div class="sc-empty">Loading defense types…</div>';
+    return;
+  }
+  if (env.error) {
+    $('dtSub').textContent = '';
+    body.innerHTML = `<div class="sc-empty">Could not compute: ${esc(env.error)}</div>`;
+    return;
+  }
+  const tm = dtTeam();
+  if (!tm) {
+    $('dtSub').textContent = '';
+    body.innerHTML = `<div class="sc-empty">No defense data for Team ${esc(S.team ?? '—')} at this event.</div>`;
+    return;
+  }
+  const ranked = Object.values(env.teams || {}).filter(t => t.rank != null).length;
+  const mt = tm.main_type ? `main type <b>${esc(tm.main_type)}</b>` : 'little defense played';
+  $('dtSub').innerHTML = `Rank <b>#${esc(tm.rank ?? '—')}</b> of ${ranked} · ${mt} · ` +
+    `${esc(tm.n_counted ?? 0)} of ${esc(tm.n_matches ?? 0)} matches counted`;
+  const ms = tm.matches || [];
+  const any = ms.some(m => (m.episodes || []).length || (m.crossings || []).length);
+  body.innerHTML = dtKpiHTML(tm) + (any ? dtChartsHTML() :
+    '<div class="sc-empty">No defense labelled for this team at this event.</div>');
+  if (any) drawDtTeamCharts(tm, env);
+}
+
+function dtKpiHTML(tm) {
+  const recv = {crossing: tm.defended_crossing_s_per_match, zone: tm.defended_zone_s_per_match,
+                neutral: tm.defended_neutral_s_per_match};
+  return `<div class="sc-kpi-grid dt-kpis">
+    <div class="sc-kpi">
+      <div class="sc-kpi-lbl"><span>Defense played</span><span>${tm.rank != null ? `<span class="sc-kpi-rank">#${esc(tm.rank)}</span>` : ''}</span></div>
+      <div class="sc-kpi-val">${dtSpm(tm.def_s_per_match)}</div>
+      <div class="sc-kpi-sub">${dtSplitHTML(dtWhoVals(tm))} s</div>
+    </div>
+    <div class="sc-kpi" title="Opponent crossings home this robot was on at the start, the median extra seconds they took against their own clean crossings, and how often they stalled">
+      <div class="sc-kpi-lbl"><span>Blocked crossings caused</span></div>
+      <div class="sc-kpi-val">${esc(tm.blocks ?? '—')}</div>
+      <div class="sc-kpi-sub">Delay caused ${fmtSigned(tm.block_delay_s)} · stalled ${pct(tm.block_stall_rate)}</div>
+    </div>
+    <div class="sc-kpi">
+      <div class="sc-kpi-lbl"><span>Defense received</span></div>
+      <div class="sc-kpi-val">${dtSpm(tm.defended_s_per_match)}</div>
+      <div class="sc-kpi-sub">${dtSplitHTML(recv)} s · held ${fmtS(tm.held_s_per_match)}/match</div>
+    </div>
+    <div class="sc-kpi" title="This robot's own trips home across its barrier: median seconds when clean vs when blocked at the start">
+      <div class="sc-kpi-lbl"><span>Own crossings home</span><span>blocked − clean</span></div>
+      <div class="sc-kpi-val">${fmtSigned(tm.cross_delay_s)}</div>
+      <div class="sc-kpi-sub">Clean ${fmtS(tm.cross_clean_s)} (${esc(tm.cross_clean_n ?? 0)}) · Blocked ${fmtS(tm.cross_blocked_s)} (${esc(tm.cross_blocked_n ?? 0)})</div>
+    </div>
+  </div>`;
+}
+
+function dtChartsHTML() {
+  const hold = '<span class="sc-dot-leg"><i class="dt-hatch"></i>Hold (target hidden at the barrier)</span>';
+  const on = r => S.dtRole === r;
+  return `
+    <div class="sc-sp-card">
+      <div class="sc-sp-card-head">
+        <h3>Match by match</h3>
+        <div class="sc-chart-legend">${dtTypeLegend(hold)}
+          <span class="sc-dot-leg"><i class="line" style="background:${DT_COLOR.crossing}"></i>Crossing home, blocked</span>
+          <span class="sc-dot-leg"><i class="line" style="background:${DT_MUTED}"></i>clean</span>
+          <span class="sc-dot-leg"><i class="line" style="background:${DT_FAINT}"></i>opponent nearby</span>
+        </div>
+      </div>
+      <p class="dt-desc" style="margin:0">Teleop only. Upper lane: defense this team played; lower lane: defense it received; thin line below: its own trips home across its barrier. Dimmed rows are matches not counted (too little tracking, or left out by hand because the robot was not playing).</p>
+      <div class="sc-chart-wrap" id="dtTimeWrap">
+        <canvas id="dtTimeCanvas" role="img" aria-label="Timeline of defense played and received per match"></canvas>
+        <div class="sc-tip" id="dtTimeTip"></div>
+      </div>
+    </div>
+    <div class="dt-team-grid">
+      <div class="sc-sp-card">
+        <div class="sc-sp-card-head">
+          <h3>Where on the field</h3>
+          <span class="sc-chips" id="dtRoleChips" aria-label="Which episodes the map shows">
+            <button type="button" class="sc-chip${on('gave') ? ' on' : ''}" data-dt-role="gave" aria-pressed="${on('gave')}">Played</button>
+            <button type="button" class="sc-chip${on('got') ? ' on' : ''}" data-dt-role="got" aria-pressed="${on('got')}">Received</button>
+          </span>
+        </div>
+        <div class="sc-chart-legend">${dtTypeLegend(hold)}<span class="sc-dot-leg"><i class="dt-hollow"></i>Other robot</span></div>
+        <div class="sc-chart-wrap" id="dtMapWrap">
+          <canvas id="dtMapCanvas" role="img" aria-label="Field map of defense episodes"></canvas>
+          <div class="sc-tip" id="dtMapTip"></div>
+        </div>
+        <p class="dt-desc" style="margin:0">This team's own wall on the left. Dot = where this team was, sized by seconds; line to where the other robot was.</p>
+      </div>
+      <div class="sc-sp-card">
+        <div class="sc-sp-card-head"><h3>Crossings home</h3></div>
+        <p class="dt-desc" style="margin:0">Seconds per trip home across its own barrier, counted matches. Ticks = row medians. Blocked = a defender on it at the start; clean = no opponent on that side.</p>
+        <div class="sc-chart-wrap" id="dtStripWrap">
+          <canvas id="dtStripCanvas" role="img" aria-label="Strip plot of crossing times: clean, blocked, opponent nearby"></canvas>
+          <div class="sc-tip" id="dtStripTip"></div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function drawDtTeamCharts(tm, env) {
+  if (!$('dtTimeCanvas')) return;
+  drawDtTimeline(tm, env);
+  drawDtMap(tm, env);
+  drawDtStrip(tm, env);
+}
+
+function drawDtTimeline(tm, env) {
+  const wrap = $('dtTimeWrap'), cv = $('dtTimeCanvas'), tip = $('dtTimeTip');
+  if (!wrap || !cv) return;
+  const clk = dtClockOf(env);
+  const ms = [...(tm.matches || [])].sort(dtMatchCmp);
+  const rowH = 32, laneH = 7, pad = {l: 96, r: 16, t: 6, b: 22};
+  const cssW = Math.max(320, wrap.clientWidth);
+  const cssH = pad.t + Math.max(1, ms.length) * rowH + pad.b;
+  const ctx = sizeCanvas(cv, cssW, cssH);
+  ctx.fillStyle = DT_SURF; ctx.fillRect(0, 0, cssW, cssH);
+  tip.style.display = 'none';
+  if (!ms.length) { dtNoData(ctx, 'No matches.', 12, cssH / 2); dtBindTip(cv, wrap, tip, () => null, () => ''); return; }
+  const pw = cssW - pad.l - pad.r, yBot = pad.t + ms.length * rowH;
+  const T0 = clk.auto_s, T1 = clk.auto_s + clk.teleop_s;
+  const X = t => pad.l + (Math.min(T1, Math.max(T0, t)) - T0) / (T1 - T0) * pw;
+  // grid: every 30 s of the scoreboard clock
+  ctx.strokeStyle = DT_GRID; ctx.lineWidth = 1;
+  for (let rem = 0; rem <= clk.teleop_s + 1e-6; rem += 30) {
+    const x = Math.round(X(T1 - rem)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, yBot); ctx.stroke();
+    dtText(ctx, dtClock(T1 - rem, clk), x, yBot + 4,
+           {align: rem === 0 ? 'right' : 'center', base: 'top', font: `9.5px ${DT_FONT}`});
+  }
+  const hits = [];
+  ms.forEach((m, i) => {
+    const top = pad.t + i * rowH, yG = top + 4, yR = top + 4 + laneH + 3, yC = yR + laneH + 5;
+    if (i) { ctx.fillStyle = DT_GRID; ctx.fillRect(0, top, cssW, 1); }
+    ctx.globalAlpha = m.counted === false ? 0.35 : 1;
+    dtText(ctx, matchLabel(m), 4, top + rowH / 2 - 1, {colour: DT_TEXT, font: `600 10.5px ${DT_FONT}`});
+    if (i === 0) {
+      // lane labels stay readable when the first match is a dimmed (uncounted) one
+      const a = ctx.globalAlpha; ctx.globalAlpha = 1;
+      dtText(ctx, 'played', pad.l - 6, yG + laneH / 2, {align: 'right', font: `9px ${DT_FONT}`});
+      dtText(ctx, 'received', pad.l - 6, yR + laneH / 2, {align: 'right', font: `9px ${DT_FONT}`});
+      ctx.globalAlpha = a;
+    }
+    ctx.fillStyle = 'rgba(160,168,192,0.06)';
+    ctx.fillRect(pad.l, yG, pw, laneH); ctx.fillRect(pad.l, yR, pw, laneH);
+    for (const e of m.episodes || []) {
+      if (e.t0 == null || e.t1 == null || e.t1 < T0 || e.t0 > T1) continue;
+      const ly = e.role === 'gave' ? yG : yR;
+      let xa = X(e.t0), xb = X(e.t1);
+      if (xb - xa < 3) { const c = (xa + xb) / 2; xa = c - 1.5; xb = c + 1.5; }
+      dtRoundRect(ctx, xa, ly, xb - xa, laneH, [2, 2, 2, 2]);
+      ctx.fillStyle = dtFill(ctx, e.type, e.hidden); ctx.fill();
+      if (e.hidden) { ctx.strokeStyle = DT_COLOR.crossing; ctx.lineWidth = 1; ctx.stroke(); }
+      hits.push({kind: 'ep', m, e, x0: xa, x1: xb, y0: ly, y1: ly + laneH});
+    }
+    for (const c of m.crossings || []) {
+      if (!c || c.t0 == null || c.dur == null || c.t0 + c.dur < T0 || c.t0 > T1) continue;
+      const kd = dtCrossKind(c), xa = X(c.t0), xb = Math.max(xa + 2, X(c.t0 + c.dur));
+      ctx.fillStyle = kd === 'blocked' ? DT_COLOR.crossing : kd === 'clean' ? DT_MUTED : DT_FAINT;
+      ctx.fillRect(xa, yC - 1, xb - xa, 2);
+      hits.push({kind: 'cross', m, c, x0: xa, x1: xb, y0: yC - 1, y1: yC + 1});
+    }
+    ctx.globalAlpha = 1;
+  });
+  dtBindTip(cv, wrap, tip, (cx, cy) => dtHitRect(hits, cx, cy, 3), h => {
+    const head = `<b>${esc(matchLabel(h.m))}</b>${h.m.excluded ? ` (left out: ${esc(h.m.excluded)})` : h.m.counted === false ? ' (not counted)' : ''}<br>`;
+    if (h.kind === 'ep') {
+      const e = h.e;
+      return head + `${esc(DT_NAME[e.type] || e.type)} defense ${e.role === 'gave' ? 'on' : 'by'} ${esc(e.team)}<br>` +
+        `${dtClockRange(e.t0, e.t1, clk)} · ${fmtS(e.s)}${e.hidden ? '<br>(hold: target hidden at the barrier)' : ''}`;
+    }
+    return head + dtCrossTip(h.c, clk);
+  });
+}
+
+function dtCrossTip(c, clk) {
+  const kd = dtCrossKind(c), bl = (c.blockers || []).map(esc).join(', ');
+  const how = kd === 'blocked' ? `blocked${bl ? ` by ${bl}` : ''}` : kd === 'clean' ? 'clean' : 'opponent nearby';
+  const when = [c.t0 != null ? `${dtClock(c.t0, clk)} left` : '', c.outcome ? esc(c.outcome) : ''].filter(Boolean).join(' · ');
+  return `Crossing home: ${num(c.dur, 1)} s, ${how}` + (when ? `<br>${when}` : '') + (c.stuck >= 1 ? `<br>stuck ${Math.round(c.stuck)} s on the bump` : '');
+}
+
+function drawDtMap(tm, env) {
+  const wrap = $('dtMapWrap'), cv = $('dtMapCanvas'), tip = $('dtMapTip');
+  if (!wrap || !cv) return;
+  const es = env.event_summary || {}, clk = dtClockOf(env);
+  const [L, W] = Array.isArray(es.where?.field_m) && es.where.field_m.length >= 2 ? es.where.field_m : fieldDims();
+  const {ctx, mp} = dtFieldBase(cv, wrap, L, W, 240);
+  dtZoneLines(ctx, mp, es.zones, L, true);
+  dtWallStripe(ctx, mp);
+  tip.style.display = 'none';
+  const all = [];
+  for (const m of tm.matches || []) for (const e of m.episodes || []) if (e.role === S.dtRole) all.push({m, e});
+  const eps = all.filter(d => d.e.x != null && d.e.y != null)
+    .sort((a, b) => (b.e.s || 0) - (a.e.s || 0));         // biggest first, small ones on top
+  if (!eps.length) {
+    const msg = all.length ? 'No positions in this cached result.' : S.dtRole === 'gave' ? 'No defense played.' : 'No defense received.';
+    dtNoData(ctx, msg, mp.cssW / 2, mp.cssH / 2, 'center');
+    dtBindTip(cv, wrap, tip, () => null, () => '');
+    return;
+  }
+  const rad = s => Math.max(4, Math.min(16, 2.4 * Math.sqrt(Math.max(0, s || 0))));
+  ctx.strokeStyle = 'rgba(220,227,240,0.45)'; ctx.lineWidth = 1;
+  for (const {e} of eps) {
+    if (e.ox == null || e.oy == null) continue;
+    const [x, y] = mp.to(e.x, e.y), [ox, oy] = mp.to(e.ox, e.oy);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ox, oy); ctx.stroke();
+    ctx.beginPath(); ctx.arc(ox, oy, 3, 0, Math.PI * 2); ctx.stroke();
+  }
+  const hits = [];
+  for (const {m, e} of eps) {
+    const [x, y] = mp.to(e.x, e.y), r = rad(e.s);
+    ctx.globalAlpha = m.counted === false ? 0.45 : 1;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = dtFill(ctx, e.type, e.hidden); ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = DT_SURF; ctx.stroke();
+    if (e.hidden) { ctx.beginPath(); ctx.arc(x, y, r - 1, 0, Math.PI * 2); ctx.lineWidth = 1; ctx.strokeStyle = DT_COLOR.crossing; ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    hits.push({m, e, cx: x, cy: y, r});
+  }
+  dtBindTip(cv, wrap, tip, (cx, cy) => {
+    // the last drawn (smallest, on top) wins on overlap
+    const near = hits.filter(h => Math.hypot(cx - h.cx, cy - h.cy) <= h.r + 3);
+    return near.length ? near[near.length - 1] : null;
+  }, h => {
+    const e = h.e;
+    return `<b>${esc(matchLabel(h.m))}</b> · ${esc(DT_NAME[e.type] || e.type)} defense ${e.role === 'gave' ? 'on' : 'by'} ${esc(e.team)}<br>` +
+      `${fmtS(e.s)} · ${dtClockRange(e.t0, e.t1, clk)}${e.hidden ? '<br>(hold: target hidden at the barrier)' : ''}`;
+  });
+}
+
+function drawDtStrip(tm, env) {
+  const wrap = $('dtStripWrap'), cv = $('dtStripCanvas'), tip = $('dtStripTip');
+  if (!wrap || !cv) return;
+  const clk = dtClockOf(env);
+  const {rows, any} = dtStripData(tm);
+  const order = ['clean', 'blocked', 'nearby'];
+  const rowH = 36, pad = {l: 118, r: 22, t: 8, b: 22};
+  const cssW = Math.max(260, wrap.clientWidth), cssH = pad.t + order.length * rowH + pad.b;
+  const ctx = sizeCanvas(cv, cssW, cssH);
+  ctx.fillStyle = DT_SURF; ctx.fillRect(0, 0, cssW, cssH);
+  tip.style.display = 'none';
+  const durs = order.flatMap(k => rows[k].map(d => d.c.dur));
+  if (!durs.length) {
+    dtNoData(ctx, any ? 'No crossings home in counted matches.' : 'No crossing data in this cached result.', 12, cssH / 2);
+    dtBindTip(cv, wrap, tip, () => null, () => '');
+    return;
+  }
+  const cap = dtStripCap(durs), pw = cssW - pad.l - pad.r, k = pw / cap, yBot = pad.t + order.length * rowH;
+  const st = dtNiceScale(cap, Math.max(2, Math.min(8, Math.floor(pw / 50))));
+  dtXGrid(ctx, pad.l, k, {step: st.step, max: Math.floor(cap / st.step + 1e-9) * st.step}, pad.t, yBot, 's');
+  const hits = [];
+  order.forEach((kd, i) => {
+    const top = pad.t + i * rowH, mid = top + rowH / 2, list = rows[kd];
+    if (i) { ctx.fillStyle = DT_GRID; ctx.fillRect(pad.l, top, pw, 1); }
+    dtText(ctx, `${DT_CROSS_NAME[kd]} (${list.length})`, pad.l - 8, mid, {align: 'right', colour: DT_TEXT, font: `600 10.5px ${DT_FONT}`});
+    for (const d of list) {
+      const over = d.c.dur > cap, x = pad.l + Math.min(d.c.dur, cap) * k;
+      const y = mid + dtJitter(`${d.m.match_key}|${d.c.t0}|${d.c.dur}`) * rowH * 0.28;
+      ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+      if (kd === 'nearby') {
+        ctx.lineWidth = 1.5; ctx.strokeStyle = DT_MUTED; ctx.stroke();
+      } else {
+        ctx.fillStyle = kd === 'blocked' ? DT_COLOR.crossing : DT_MUTED; ctx.globalAlpha = 0.9; ctx.fill(); ctx.globalAlpha = 1;
+        ctx.lineWidth = 1; ctx.strokeStyle = DT_SURF; ctx.stroke();
+      }
+      if (over) dtText(ctx, '>', x + 5, y, {colour: DT_TEXT, font: `700 10px ${DT_FONT}`});
+      hits.push({...d, cx: x, cy: y, r: 3.5});
+    }
+    const med = medianOf(list.map(d => d.c.dur));
+    if (med != null) {
+      const xm = pad.l + Math.min(med, cap) * k;
+      ctx.fillStyle = DT_TEXT; ctx.fillRect(xm - 1, mid - rowH * 0.38, 2, rowH * 0.76);
+      const right = xm > pad.l + pw * 0.8;
+      dtText(ctx, `${med.toFixed(1)} s`, xm + (right ? -4 : 4), top + 2,
+             {align: right ? 'right' : 'left', base: 'top', colour: DT_TEXT, font: `600 9.5px ${DT_FONT}`});
+    }
+  });
+  dtBindTip(cv, wrap, tip, (cx, cy) => dtHitDot(hits, cx, cy),
+    h => `<b>${esc(matchLabel(h.m))}</b><br>${dtCrossTip(h.c, clk)}`);
+}
+
+$('dtBody').addEventListener('click', e => {
+  const b = e.target.closest('.sc-chip[data-dt-role]');
+  if (!b) return;
+  S.dtRole = b.dataset.dtRole;
+  $('dtBody').querySelectorAll('.sc-chip[data-dt-role]').forEach(c => {
+    const on = c.dataset.dtRole === S.dtRole;
+    c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on));
+  });
+  const tm = dtTeam(), env = dtEnv();
+  if (tm && env) drawDtMap(tm, env);
+});
+
+// Redraw on width changes only (the canvases' heights follow their widths).
+const dtWidths = new WeakMap();
+let dtResizeTimer = null;
+const dtResize = new ResizeObserver(entries => {
+  if (!entries.some(en => { const w = Math.round(en.contentRect.width), was = dtWidths.get(en.target);
+                            dtWidths.set(en.target, w); return was !== undefined && was !== w; })) return;
+  clearTimeout(dtResizeTimer);
+  dtResizeTimer = setTimeout(() => {
+    if ($('dtEventBox').style.display !== 'none') renderDtEvent();
+    const tm = dtTeam(), env = dtEnv();
+    if ($('dtPanel').style.display !== 'none' && tm && env) drawDtTeamCharts(tm, env);
+  }, 120);
+});
+dtResize.observe($('rankPanel'));
+dtResize.observe($('dtPanel'));
+
+// Keyboard ArrowLeft/ArrowRight navigation for tablists
+for (const tl of [$('rankTabs'), $('spScatterPresets')]) {
+  tl.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const tabs = [...tl.querySelectorAll('[role="tab"]')];
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+    next.focus(); next.click();
+    next.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  });
+}
+
+// ------------------------------------------------------------------ resize
+let resizeTimer = null;
+new ResizeObserver(() => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    drawAuto();
+    if (heatTeam()) renderHeat();
+    if ($('spScatterBox').style.display !== 'none') drawSpScatter();
+    if (spTeam()) renderShootingPassing();
+  }, 120);
+}).observe($('autoWrap'));
+
+init();
+</script>
+
+        <p class="agpl-credit">RoboScout Vision · vision engine based on <a href="https://github.com/Paradox2102/frc-vision-scorer" target="_blank" rel="noopener">Parallax</a> by FRC 2102 (AGPL-3.0). Source in <code>parallax/</code>.</p>
+
+</body>
+</html>

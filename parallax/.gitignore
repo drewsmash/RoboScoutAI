@@ -1,0 +1,239 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+dist/
+build/
+
+# Data (large files)
+data/videos/
+data/frames/
+data/results/
+# Hard-negative / distill training datasets (images + YOLO caches) — kept local,
+# not in git (516MB); belong in dataset storage, not shared history.
+data/bumper_hardneg_2026cur/
+data/hub_zone_distill/
+# Teacher distillation (docs/superpowers/specs/2026-11-10-teacher-distillation-design.md):
+# harvested crops, Jev labels, gold sets, feature cache, student checkpoints (~5 GB)
+# and prior-season match videos — local data, not shared history.
+data/teacher/*
+data/prior_years/
+models/*.pt
+models/*.onnx
+
+# Training runs (large - plots, caches); keep only shipped model weights
+runs/*
+!runs/train/
+runs/train/*
+*.cache
+
+# Raw frames (can regenerate from videos)
+data/raw_frames/
+
+
+# Label Studio venv
+.ls-venv/
+
+# Database (user data)
+*.db
+
+# Environment
+.env
+.DS_Store
+
+# Keep structure
+!data/.gitkeep
+!data/videos/.gitkeep
+!models/.gitkeep
+
+# Dataset v4 (large - can regenerate)
+data/dataset_v4/images/
+data/dataset_v4/labels/
+data/dataset_v4/images_old/
+data/dataset_v4/labels_old/
+web/uploads/*.mp4
+
+# Hub zone data (large - crops, filtered, samples)
+data/hub_zones/
+data/hub_zones_filtered/
+data/hub_zones_sample/
+data/alliance_crops/
+data/dataset_alliance/
+
+# Robot training frames (large)
+data/robot_training_frames/
+data/labeling/images/
+data/labeling/labels/
+data/labeling/*.json
+
+# Training data (large videos/frames)
+training-data/
+
+# Dataset v5
+data/dataset_v5/
+
+# Runtime artifacts + large datasets (excluded from the clean team repo)
+web/uploads/*
+!web/uploads/.gitkeep
+web/logs/
+data/merged_robot_dataset/
+data/roboflow_frc/
+# Old YOLO training datasets (large, regenerable from video; superseded by rework)
+data/dataset_v1/
+data/dataset_v2/
+data/dataset_v3/
+data/alliance_yolo_dataset/
+data/analysis_frames/
+
+# YOLO base weights
+yolo26n.pt
+
+# Labeling and training data (too large for git)
+data/labeling/
+data/training/
+data/videos/
+yolo11m.pt
+*.pt
+!runs/train/hub_zone_yolo26s/weights/best.pt
+!runs/train/frc_bumpers/weights/best.pt
+!runs/train/frc_bumpers_equipment_hardneg/weights/best.pt
+
+# SAM2 checkpoints (downloaded, ~900MB)
+checkpoints/
+
+# Test footage (large video, not committed)
+data/test_footage/
+
+# Local AI-assistant tooling / session state (not shared)
+.antigravitycli/
+.claude/
+.agents/
+.codex/
+docs/superpowers/
+log.md
+
+# Local caches / extra virtualenvs
+.pytest_cache/
+.venv-vllm/
+
+# Cached Manta scouting API responses (3128 data; fetched, not source)
+data/manta_cache/
+# Cached Match13 API responses & batch fuel attribution outputs (fetched/generated, not source)
+data/match13_cache/
+data/fuel_attribution/
+data/robot_height/
+# Announcer transcripts + extracted events (web/announcer.py; regenerable)
+data/announcer/
+
+# Match replay artifacts (recorded HUD videos + metadata, large/user data)
+web/replays/
+
+# Bumper-model datasets (reproducible via scripts/download_bumper_datasets.py)
+/data/bumper_benjamin/
+/data/bumper_karthik/
+/data/bumper_merged/
+data/hard_negatives/*
+
+/data/bumper_hardneg/
+tools/frame_*.png
+
+# keep the human box annotations (small), but not the crop images under boxes/<tag>/<label>/
+!data/hard_negatives/boxes/
+data/hard_negatives/boxes/*/
+!data/hard_negatives/boxes/*.json
+
+# Blog drafts (not part of the public repo)
+blog-post-*.md
+.worktrees/
+
+# Replay-audit crop images (regenerate with: scripts/audit_replay.py sample)
+data/eval/audit/*/items/*/*.jpg
+
+# Event lineup store tiles (data/event_anchors/<namespace>/<event>/<id>.jpg) and
+# event-lineup eval runs / digit caches. No trailing slash: in a worktree these
+# are symlinks to the main checkout, and "dir/" patterns do not match symlinks.
+data/event_anchors
+data/eval/event_lineup
+
+# Teacher-distillation harvest: downloaded prior-season videos + crops/manifests (local only)
+data/prior_years/
+data/teacher/*
+
+# RunPod deployment (deploy/runpod): local pod state, per-pod ssh host keys,
+# tuning results, and everything pulled back from a pod.
+deploy/runpod/.state.json
+deploy/runpod/.state.*.json
+deploy/runpod/.train_pods.json
+deploy/runpod/.known_hosts_*
+deploy/runpod/tune_results/
+deploy/runpod/.swarm/
+data/runpod_pull/
+data/calib_kp/
+data/det_v4/
+
+# Local-only: batch run logs, scratch datasets, agent skill locks
+data/batch_logs/
+data/hub_zone_gapfill/
+# Blog: generated upload copies, unused screenshot alternates, third-party data (Manta notes, Match13 API)
+docs/blog/upload/
+docs/blog/*.discourse.md
+docs/blog/upload_links.tsv
+docs/blog/img/candidates/
+docs/blog/cmp/data/manta_notes.json
+docs/blog/cmp/data/match13_*.json
+skills-lock.json
+.ui-design/
+docs/blog/cmp/data/statbotics_*.json
+
+# Every model we train ships with the repo (Git LFS, see .gitattributes).
+# Any training run's best.pt (plus its summary.json / results.csv) is un-ignored,
+# so a new run shows up in `git status` instead of being silently left out.
+# Training checkpoints (last.pt, epochN.pt), plots and caches stay ignored.
+# Archival models are on GitHub but skipped by a default clone (.lfsconfig).
+!runs/train/*/
+runs/train/*/*
+!runs/train/*/summary.json
+!runs/train/*/results.csv
+!runs/train/*/weights/
+runs/train/*/weights/*
+!runs/train/*/weights/best.pt
+!runs/train/hub_zone_yolo26s/weights/best_pre_roboflow.pt
+!runs/detect/
+runs/detect/*
+!runs/detect/*/
+runs/detect/*/*
+!runs/detect/*/weights/
+runs/detect/*/weights/*
+!runs/detect/*/weights/best.pt
+!data/calib_kp/
+data/calib_kp/*
+!data/calib_kp/models/
+data/calib_kp/models/*
+!data/calib_kp/models/*/
+data/calib_kp/models/*/*
+!data/calib_kp/models/*/best.pt
+!data/teacher/models/
+data/teacher/models/*
+!data/teacher/models/*.pt
+!data/teacher/models/*.tar
+!models/fuel_launch_net.pt
+!models/fuel_yolo26s.pt
+data/eval/floor_fuel/
+data/eval/fuel_launch/
+data/eval/fuel_yolo/
+
+# Showcase site: published bundles (local dev storage) + web transcodes of replays
+data/showcase/
+data/showcase_cache/
+data/showcase_dev/
+
+# Demo reels, Chief Delphi post graphics and renders stay local (models never do).
+/*.mp4
+data/demo_reel/
+data/cd_capability_test/
+data/clips/
+data/blender_assets/
+
+# Hugging Face publish staging (scripts/hf_publish.py)
+data/hf_publish/

@@ -1,0 +1,80 @@
+# RoboScoutAI + RoboScout Vision (Parallax) — Docker dev stack
+#
+# Ports are env-driven. Copy .env.docker.example → .env.docker and set free ports:
+#   ROBOSCOUT_PORT=????
+#   PARALLAX_PORT=????
+#
+#   docker compose --env-file .env.docker up --build
+
+name: roboscout
+
+services:
+  roboscout:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: roboscoutai:dev
+    container_name: roboscout-app
+    ports:
+      - "${ROBOSCOUT_PORT:-8600}:${ROBOSCOUT_PORT:-8600}"
+    environment:
+      ROBOSCOUT_PORT: "${ROBOSCOUT_PORT:-8600}"
+      ROBOSCOUT_HOST: "0.0.0.0"
+      RAMSCOUT_DATA: /app/data
+      PARALLAX_URL: "http://vision:${PARALLAX_PORT:-8100}"
+      PARALLAX_PUBLIC_URL: "http://localhost:${PARALLAX_PORT:-8100}"
+      TBA_API_KEY: "${TBA_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      GOOGLE_API_KEY: "${GOOGLE_API_KEY:-}"
+      ROBOSCOUT_AUTH_MODE: "${ROBOSCOUT_AUTH_MODE:-on}"
+      ROBOSCOUT_SESSION_SECRET: "${ROBOSCOUT_SESSION_SECRET:-}"
+      ROBOSCOUT_ADMIN_EMAIL: "${ROBOSCOUT_ADMIN_EMAIL:-}"
+      ROBOSCOUT_ADMIN_PASSWORD: "${ROBOSCOUT_ADMIN_PASSWORD:-}"
+      ROBOSCOUT_ADMIN_NAME: "${ROBOSCOUT_ADMIN_NAME:-Admin}"
+      ROBOSCOUT_ALLOW_REGISTER: "${ROBOSCOUT_ALLOW_REGISTER:-0}"
+      ROBOSCOUT_INVITE_CODE: "${ROBOSCOUT_INVITE_CODE:-}"
+    volumes:
+      - roboscout-data:/app/data
+      - ./web:/app/web:ro
+      - ./ramscout:/app/ramscout:ro
+      - ./app.py:/app/app.py:ro
+    depends_on:
+      - vision
+    restart: unless-stopped
+
+  vision:
+    build:
+      context: ./parallax
+      dockerfile: Dockerfile
+    image: roboscout-vision:dev
+    container_name: roboscout-vision
+    ports:
+      - "${PARALLAX_PORT:-8100}:${PARALLAX_PORT:-8100}"
+    environment:
+      FRC_PORT: "${PARALLAX_PORT:-8100}"
+      TEAM_READER: "${TEAM_READER:-local}"
+      TBA_API_KEY: "${TBA_API_KEY:-}"
+      HF_TOKEN: "${HF_TOKEN:-}"
+      JEV_TYPESAFE_API_TOKEN: "${JEV_TYPESAFE_API_TOKEN:-}"
+      JEV_URL: "${JEV_URL:-}"
+      AUTO_CALIB_ON_LOAD: "${AUTO_CALIB_ON_LOAD:-1}"
+    volumes:
+      - vision-uploads:/app/web/uploads
+      - vision-data:/app/data
+      - ./parallax/web:/app/web
+      - ./parallax/data/field:/app/data/field:ro
+      - ./parallax/.env:/app/.env:ro
+    # Uncomment when you have an NVIDIA GPU + nvidia-container-toolkit:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+    restart: unless-stopped
+
+volumes:
+  roboscout-data:
+  vision-uploads:
+  vision-data:

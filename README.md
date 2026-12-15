@@ -1,6 +1,6 @@
 # RoboScoutAI
 
-Local web app that auto-scouts an FRC **match video** from a YouTube link.
+FRC match scouting from video — local desktop studio, or a self-hosted **website** with sign-in.
 
 Paste a recorded FRC match VOD (not a live stream). RoboScoutAI:
 
@@ -12,6 +12,19 @@ Paste a recorded FRC match VOD (not a live stream). RoboScoutAI:
 [The Blue Alliance](https://www.thebluealliance.com/) is **optional**. If you paste a TBA key, nicknames and official extras are merged in. Scores from the broadcast still win when they can be read.
 
 Action counts are **heuristics**. Confirm anything you put on a pick list.
+
+## RoboScout Vision (full vision scorer)
+
+Multi-camera field tracking is branded **RoboScout Vision**, powered by Team 2102’s **[Parallax](https://github.com/Paradox2102/frc-vision-scorer)** under `parallax/` (AGPL-3.0).
+
+- Docs: [`docs/PARALLAX.md`](docs/PARALLAX.md) · Docker: [`docs/DOCKER.md`](docs/DOCKER.md)
+- Docker (recommended): `cp .env.docker.example .env.docker` → defaults **8600** (app) / **8100** (Vision) → `docker compose --env-file .env.docker up --build`
+- Website mode (Docker default): landing + login + gated `/app` studio — set `ROBOSCOUT_AUTH_*` in `.env.docker` (see [`docs/DOCKER.md`](docs/DOCKER.md))
+- Settings → **RoboScout Vision**, or `POST /api/parallax/start`
+- Import Vision scouting JSON into Scoutbook: `POST /api/parallax/import`
+- New year checklist: `GET /api/game/new-season?year=2027`
+- Weights: `python scripts/fetch_parallax_weights.py` (after `pip install -r requirements-parallax.txt`)
+- Rent a GPU (RunPod / vast.ai): [`docs/GPU_RENTAL.md`](docs/GPU_RENTAL.md) · Settings → **Rent GPU**
 
 ## From source
 

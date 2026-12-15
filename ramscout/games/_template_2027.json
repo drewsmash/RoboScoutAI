@@ -1,0 +1,47 @@
+{
+  "year": 2027,
+  "name": "TBD_GAME_NAME",
+  "status": "template",
+  "field_image": "/static/fields/2027.png",
+  "robot_icons": {
+    "blue": "/static/robots/blue.png",
+    "red": "/static/robots/red.png"
+  },
+  "field": {
+    "length_in": 0,
+    "width_in": 0,
+    "alliance_depth_in": 0,
+    "length_m": 0,
+    "width_m": 0
+  },
+  "timing": {
+    "auto_end_s": 15,
+    "endgame_start_s": 135,
+    "match_end_s": 150,
+    "teleop_s": 135,
+    "endgame_s": 20
+  },
+  "overlay": {
+    "top_band": [0.0, 0.14],
+    "bottom_band": [0.82, 1.0]
+  },
+  "landmarks": {},
+  "apriltag_layout": "parallax/data/field/2027-<game>-welded.json",
+  "parallax_season": {
+    "tag_layout": "2027-<game>-welded",
+    "tag_layout_andymark": null,
+    "wireframe": "2027-<game>-welded",
+    "structures": null,
+    "endgame_layout_switch": false
+  },
+  "scoring_plugin": "parallax/web/scouting/games/<game>2027.py",
+  "field_keypoints_weights": "parallax/data/teacher/models/field_keypoints_2027.pt",
+  "upgrade": {
+    "1_kickoff": "Copy WPILib AprilTag layout JSON into parallax/data/field/ and register SEASONS in parallax/web/field/season.py",
+    "2_calib": "Follow parallax/docs/2027-kickoff-calibration-retrain.md (~2.5h / ~$3) for field_keypoints_2027.pt",
+    "3_art": "Drop web/fields/2027.png and fill landmarks + field inches here",
+    "4_metrics": "Add a scouting game module + year-gated metrics; detection/identity need no retrain",
+    "5_piece": "Optional: add a YOLO class for the new game piece once you have footage",
+    "then": "Rename this file to 2027.json when the game name and dimensions are final"
+  }
+}

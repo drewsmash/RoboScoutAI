@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Parallax brand preview</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Inter, -apple-system, "Segoe UI", Roboto, sans-serif; background: #050810; color: #a0a8c0; width: 1400px; }
+  section { padding: 28px 40px; border-bottom: 1px solid #1a2035; }
+  h2 { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #6b7491; margin-bottom: 16px; }
+  .row { display: flex; gap: 40px; align-items: center; flex-wrap: wrap; }
+  .dark { background: #0a0e1a; }
+  .light { background: #ffffff; color: #333; }
+  .hero { padding: 56px 40px; }
+  .hero img { height: 150px; display: block; }
+  /* mock of the real app header (style.css: header + nav) */
+  .apphdr { display: flex; align-items: center; justify-content: space-between; background: #0a0e1a;
+            padding: 6px 8px; border-bottom: 1px solid #2a3550; width: 100%; }
+  .apphdr img { height: 22px; display: block; }
+  .apphdr nav { display: flex; gap: 4px; }
+  .apphdr nav span { font-size: 12.5px; color: #a0a8c0; padding: 4px 10px; border-radius: 6px; }
+  .apphdr nav span.on { background: #1f2740; color: #e8eaf0; }
+  /* browser tab mocks */
+  .tabs { display: flex; gap: 2px; padding: 8px 8px 0; width: 640px; border-radius: 8px 8px 0 0; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 8px 12px; width: 220px; font-size: 12px; border-radius: 8px 8px 0 0; }
+  .tab img { width: 16px; height: 16px; }
+  .tabs.lt { background: #dee1e6; } .tabs.lt .tab.on { background: #fff; color: #222; } .tabs.lt .tab { color: #555; }
+  .tabs.dk { background: #202124; } .tabs.dk .tab.on { background: #35363a; color: #e8eaed; } .tabs.dk .tab { color: #9aa0a6; }
+  .sizes { display: flex; gap: 28px; align-items: end; }
+  .sizes figure { text-align: center; font-size: 11px; color: #6b7491; }
+  .sizes figure div { display: flex; align-items: center; justify-content: center; border-radius: 6px; margin-bottom: 6px; }
+  .pix img { image-rendering: pixelated; width: 128px; height: 128px; display: block; }
+  .note { font-size: 12px; color: #6b7491; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<section class="dark hero">
+  <h2>Wordmark — on the app background</h2>
+  <img src="parallax-wordmark-dark.svg" alt="Parallax">
+</section>
+
+<section>
+  <h2>At real size in the app header (22 px tall) — small cut</h2>
+  <div class="apphdr">
+    <img src="parallax-wordmark-dark-small.svg" alt="Parallax">
+    <nav><span class="on">Scorer</span><span>Replays</span><span>Match History</span><span>Scouting</span></nav>
+  </div>
+</section>
+
+<section class="light hero">
+  <h2 style="color:#888">Wordmark — light background (README, docs)</h2>
+  <img src="parallax-wordmark-light.svg" alt="Parallax">
+</section>
+
+<section>
+  <h2>Favicon in browser tabs (16 px, follows light / dark theme)</h2>
+  <div class="row">
+    <div class="tabs lt"><div class="tab on"><img src="favicon-on-light.svg" alt="">Parallax</div><div class="tab"><img src="favicon-on-light.svg" alt="">Scouting — Parallax</div></div>
+    <div class="tabs dk"><div class="tab on"><img src="favicon-on-dark.svg" alt="">Parallax</div><div class="tab"><img src="favicon-on-dark.svg" alt="">Scouting — Parallax</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Favicon sizes</h2>
+  <div class="row">
+    <div class="sizes">
+      <figure><div style="width:56px;height:56px;background:#fff"><img src="favicon-on-light.svg" width="16" height="16" alt=""></div>16 light</figure>
+      <figure><div style="width:56px;height:56px;background:#202124"><img src="favicon-on-dark.svg" width="16" height="16" alt=""></div>16 dark</figure>
+      <figure><div style="width:56px;height:56px;background:#fff"><img src="favicon-on-light.svg" width="32" height="32" alt=""></div>32 light</figure>
+      <figure><div style="width:56px;height:56px;background:#202124"><img src="favicon-on-dark.svg" width="32" height="32" alt=""></div>32 dark</figure>
+      <figure><div style="width:96px;height:96px;background:#fff"><img src="app-icon.svg" width="64" height="64" alt=""></div>app icon 64</figure>
+      <figure><div style="width:196px;height:196px;background:#e5e5ea"><img src="app-icon.svg" width="180" height="180" alt=""></div>app icon 180 (phone home screen)</figure>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Actual 16 px pixels, zoomed 8×</h2>
+  <div class="row pix">
+    <figure><img src="favicon-on-light-16.png" alt="" style="background:#fff"></figure>
+    <figure><img src="favicon-on-dark-16.png" alt="" style="background:#202124"></figure>
+    <figure><img src="favicon-on-light-32.png" alt="" style="background:#fff"></figure>
+    <figure><img src="favicon-on-dark-32.png" alt="" style="background:#202124"></figure>
+  </div>
+  <p class="note">Last two are 32 px (zoomed 4×), what high-DPI screens use for a 16 px tab icon.</p>
+</section>
+
+<section class="dark">
+  <h2>Variant — pivot (zero split mid-word, colours swap sides past it)</h2>
+  <img src="parallax-wordmark-dark-pivot.svg" alt="Parallax" style="height:90px;display:block">
+</section>
+
+</body>
+</html>

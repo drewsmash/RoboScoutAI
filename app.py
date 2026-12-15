@@ -9,14 +9,17 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.middleware.sessions import SessionMiddleware
 
 from ramscout import __version__, managed
+from ramscout import auth as site_auth
 from ramscout.detect import TRACKER_MODES, list_strategies
-from ramscout.gameconfig import public_game
+from ramscout.gameconfig import new_season_plan, public_game
+from ramscout import parallax_bridge
 from ramscout.ingest import is_youtube_url, resolve_cookies_path
 from ramscout.paths import is_frozen, jobs_dir, web_dir
 from ramscout.picklist import (
@@ -59,6 +62,11 @@ def _safe_upload_name(filename: str | None, suffix: str) -> str:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    try:
+        site_auth.bootstrap_admin()
+    except Exception:  # noqa: BLE001
+        pass
+
     def worker() -> None:
         try:
             if managed.is_managed():
@@ -80,7 +88,47 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="RoboScoutAI", version=__version__, lifespan=lifespan)
 register_suite_routes(app)
+
+
+@app.middleware("http")
+async def auth_gate(request: Request, call_next):
+    if not site_auth.auth_enabled():
+        return await call_next(request)
+    path = request.url.path
+    if site_auth.path_is_public(path):
+        return await call_next(request)
+    user = site_auth.session_user(request)
+    if user:
+        return await call_next(request)
+    if path.startswith("/api/"):
+        return JSONResponse({"detail": "sign in required"}, status_code=401)
+    nxt = path if path.startswith("/") else "/app"
+    return RedirectResponse(url=f"/login?next={nxt}", status_code=303)
+
+
+# Session must wrap auth_gate (add last → outermost) so request.session exists.
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=site_auth.session_secret(),
+    session_cookie="roboscout_session",
+    same_site="lax",
+    https_only=False,
+    max_age=60 * 60 * 24 * 14,
+)
+
 app.mount("/static", StaticFiles(directory=WEB), name="static")
+
+
+class AuthLoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class AuthRegisterRequest(BaseModel):
+    email: str
+    password: str
+    name: str = ""
+    invite_code: str = ""
 
 
 class StartRequest(BaseModel):
@@ -129,8 +177,76 @@ class CompareRequest(BaseModel):
 
 
 @app.get("/")
-def index() -> FileResponse:
+def landing(request: Request):
+    """Marketing site home. Signed-in users go straight to the studio."""
+    if site_auth.auth_enabled() and site_auth.session_user(request):
+        return RedirectResponse(url="/app", status_code=303)
+    if not site_auth.auth_enabled():
+        # Desktop / local: keep the studio as the default surface.
+        return FileResponse(WEB / "index.html")
+    return FileResponse(WEB / "landing.html")
+
+
+@app.get("/login")
+def login_page(request: Request):
+    if not site_auth.auth_enabled():
+        return RedirectResponse(url="/app", status_code=303)
+    if site_auth.session_user(request):
+        return RedirectResponse(url="/app", status_code=303)
+    return FileResponse(WEB / "login.html")
+
+
+@app.get("/app")
+def studio_app(request: Request):
+    if site_auth.auth_enabled() and not site_auth.session_user(request):
+        return RedirectResponse(url="/login?next=/app", status_code=303)
     return FileResponse(WEB / "index.html")
+
+
+@app.get("/api/auth/status")
+def auth_status(request: Request) -> dict:
+    user = site_auth.session_user(request)
+    st = site_auth.status()
+    return {
+        **st,
+        "signed_in": bool(user),
+        "user": user,
+    }
+
+
+@app.post("/api/auth/login")
+def auth_login(body: AuthLoginRequest, request: Request) -> dict:
+    if not site_auth.auth_enabled():
+        return {"ok": True, "auth_disabled": True, "user": None}
+    user = site_auth.authenticate(body.email, body.password)
+    if not user:
+        raise HTTPException(status_code=401, detail="invalid email or password")
+    request.session["user"] = user
+    return {"ok": True, "user": user}
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request) -> dict:
+    request.session.clear()
+    return {"ok": True}
+
+
+@app.post("/api/auth/register")
+def auth_register(body: AuthRegisterRequest, request: Request) -> dict:
+    if not site_auth.auth_enabled():
+        raise HTTPException(status_code=400, detail="auth disabled")
+    if not site_auth.registration_open():
+        raise HTTPException(status_code=403, detail="registration closed — ask an admin")
+    invite = (os.environ.get("ROBOSCOUT_INVITE_CODE") or "").strip()
+    # Invite is enforced only when open registration is off.
+    if invite and not site_auth.allow_open_register() and body.invite_code.strip() != invite:
+        raise HTTPException(status_code=403, detail="invalid invite code")
+    try:
+        user = site_auth.create_user(body.email, body.password, name=body.name, role="member")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    request.session["user"] = user
+    return {"ok": True, "user": user}
 
 
 @app.get("/api/health")
@@ -138,6 +254,7 @@ def health() -> dict:
     from ramscout.deps import check_deps
 
     deps = check_deps()
+    parallax = parallax_bridge.status()
     return {
         "status": "ok" if deps.get("ok") else "degraded",
         "version": __version__,
@@ -148,6 +265,15 @@ def health() -> dict:
         "detector": deps.get("detector") or {},
         "notes": list(deps.get("notes") or []),
         "scout_model": _scout_model_status(),
+        "parallax": {
+            "available": parallax.get("available"),
+            "running": parallax.get("running"),
+            "weights_ready": parallax.get("weights_ready"),
+            "weights_total": parallax.get("weights_total"),
+            "ui_url": parallax.get("ui_url"),
+            "upstream_sha": parallax.get("upstream_sha"),
+        },
+        "auth": site_auth.status(),
     }
 
 
@@ -241,6 +367,64 @@ def updates_download() -> dict:
 @app.get("/api/game")
 def game_config(year: int | None = None) -> dict:
     return public_game(year)
+
+
+@app.get("/api/game/new-season")
+def game_new_season(year: int = 2027) -> dict:
+    """Checklist for standing up a new FRC game year (RoboScoutAI + Parallax)."""
+    return new_season_plan(year)
+
+
+@app.get("/api/parallax/status")
+def parallax_status() -> dict:
+    return parallax_bridge.status()
+
+
+@app.get("/api/gpu/rental")
+def gpu_rental_status() -> dict:
+    """How to rent a cloud GPU (RunPod / vast.ai) — keys stay local; CLI rents."""
+    from ramscout.gpu_rent import status as gpu_status
+
+    return gpu_status()
+
+
+@app.post("/api/parallax/start")
+def parallax_start() -> dict:
+    result = parallax_bridge.start()
+    if not result.get("ok"):
+        raise HTTPException(status_code=500, detail=result.get("error") or "start failed")
+    return result
+
+
+@app.post("/api/parallax/stop")
+def parallax_stop() -> dict:
+    return parallax_bridge.stop()
+
+
+@app.get("/api/parallax/seasons")
+def parallax_seasons() -> dict:
+    return {"seasons": parallax_bridge.seasons_summary(), "checklist": parallax_bridge.new_game_checklist()}
+
+
+class VisionImportRequest(BaseModel):
+    """Parallax metric envelope or whole-event scouting export."""
+
+    payload: dict = Field(default_factory=dict)
+    replace_event: bool = False
+
+
+@app.post("/api/parallax/import")
+def parallax_import(body: VisionImportRequest) -> dict:
+    """Merge RoboScout Vision / Parallax scouting JSON into the Scoutbook."""
+    from ramscout.parallax_import import import_vision_payload
+
+    payload = body.payload or {}
+    if not payload:
+        raise HTTPException(status_code=400, detail="payload required")
+    try:
+        return import_vision_payload(payload, replace_event=body.replace_event)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/trackers")

@@ -1,0 +1,12 @@
+[
+ {
+  "label": "msim_cr60_on_transfer",
+  "video": "/home/nick/AI/frc-vision-scorer/data/eval/camera_segments_synth/2026mantasim_qm8_synth_cr60.mp4",
+  "match_key": "2026mantasim_qm8",
+  "event": "2026mantasim",
+  "cfg": {
+   "camera_segments": true
+  },
+  "gt": true
+ }
+]

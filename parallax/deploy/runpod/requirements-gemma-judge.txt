@@ -1,0 +1,14 @@
+# Isolated Gemma 4 E4B FRC Judge runtime (.venv-gemma4).
+# Kept separate from the app .venv because Gemma 4 requires transformers>=5.5
+# while SAM 3 / YOLO pin transformers 4.x.
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.11.0+cu128
+torchvision==0.26.0+cu128
+transformers==5.24.1
+peft==0.22.0
+bitsandbytes==0.50.2
+accelerate==1.16.0
+safetensors==0.8.0
+huggingface-hub==2.5.0
+pillow>=10.0.0
+python-dotenv>=1.0.0

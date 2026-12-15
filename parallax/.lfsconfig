@@ -1,0 +1,7 @@
+# Every model we train is on GitHub (Git LFS). A default clone downloads the ones the
+# pipeline loads and skips these archival / ablation models; they stay as small LFS
+# pointer files until you ask for them, e.g.:
+#   git lfs pull -I "runs/train/corner_robot_*/**" -X ""
+#   git lfs pull -I "*" -X ""            # everything
+[lfs]
+	fetchexclude = runs/train/corner_robot_*/**,runs/train/det_v4_yolo26l_1280/**,runs/train/det_v4_yolo26m_1280/**,runs/train/frc_bumpers_hardneg/**,runs/train/frc_bumpers_2026cur_hardneg/**,runs/train/frc_bumpers_2026cur_hardneg_v2/**,runs/train/hub_zone_gapfill_v1/**,runs/train/hub_zone_yolo26s_2026cur/**,runs/train/hub_zone_yolo26s/weights/best_pre_roboflow.pt,runs/detect/**,data/calib_kp/**,data/teacher/models/s1_nosynth.pt,data/teacher/models/s1_notrim.pt,data/teacher/models/s1_trim*.pt,data/teacher/models/s4_embedder_v1.pt,data/teacher/models/s4_r*.pt,data/teacher/models/s4_v2_*.pt,data/teacher/models/frc_judge_e4b_v1.tar,data/teacher/models/frc_judge_e4b_v2_polish.tar

@@ -1,0 +1,27 @@
+{
+ "_comment": "Quality-sweep configs (docs/max-quality-swarm-plan-2026-11.md). base = R1 (5 fps, corner stride 2), full match. Each config's knobs are merged over base; one config per pod. Knob names/values are checked against web/job_config.py at `swarm sweep plan`. Q0a/Q0b are the same config run twice: their spread is the noise band a config must beat to be a WIN. Q7 (best tracking + best identity) is built from Q1-Q6 results in a second round.",
+ "base": {"sam3_track_fps": 5, "corner_track_stride": 2, "auto_period_only": false},
+ "baselines": ["Q0a", "Q0b"],
+ "configs": [
+  {"id": "Q0a", "knobs": {}, "why": "baseline (R1), repeat 1"},
+  {"id": "Q0b", "knobs": {}, "why": "baseline (R1), repeat 2: noise floor"},
+  {"id": "Q1", "knobs": {"sam3_track_fps": 10, "corner_track_stride": 1, "sam3_chunk_frames": 1000},
+   "why": "denser tracking through crossings, fewer chunk boundaries"},
+  {"id": "Q2", "knobs": {"sam3_track_fps": 10, "corner_track_stride": 1, "sam3_chunk_frames": 1000,
+                         "selective_mask_prop": false},
+   "why": "Q1 + SAM3 on every object every frame (~3.7x base time)"},
+  {"id": "Q8", "knobs": {"selective_mask_prop": false},
+   "why": "base + SAM3 on every object every frame (pre-Nov-6 full-SAM3 tracking at 5 fps): isolates selective vs full SAM3 from Q1's fps/stride changes"},
+  {"id": "Q9", "knobs": {"sam3_track_fps": 15, "corner_track_stride": 1, "sam3_chunk_frames": 1000, "selective_mask_prop": false},
+   "why": "Q2 at 15 fps (frame_skip 4 on 60 fps video, 2 on 30 fps). Nov 14 2026 5090, 4 hand-GT matches: 17 min, cov 77 / right 67 vs Q2 83 / 73 and R1 86 / 74 -- denser full-SAM3 tracking LOSES"},
+  {"id": "Q10", "knobs": {"sam3_track_fps": 30, "corner_track_stride": 1, "sam3_chunk_frames": 1000, "selective_mask_prop": false},
+   "why": "Q2 at 30 fps (every frame of a 30 fps stream). Nov 14 2026: qm8 39 min, cov 68 / right 56 / 168 slot switches (Q9 77 / 64 / 123) -- stopped after one match"},
+  {"id": "Q3", "knobs": {"read_census_interval_s": 1.0, "window_labels_reader": "jev"},
+   "why": "twice the live census reads + Jev window reads"},
+  {"id": "Q4", "knobs": {"team_reader": "vllm", "vlm_model": "qwen3.5-4b", "vllm_phase_exclusive": false},
+   "why": "resident Qwen3.5-4B local reader (pods need `swarm up --with-vllm`; pre-started per pod)"},
+  {"id": "Q5", "knobs": {"event_lineup": true}, "why": "event-level identity from prior matches"},
+  {"id": "Q6", "knobs": {"window_labels_eliminate": true},
+   "why": "roster elimination fills the last unlabelled slot (wrong-label veto applies)"}
+ ]
+}

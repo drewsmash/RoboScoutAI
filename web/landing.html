@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RoboScoutAI</title>
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#050607" />
+  <meta name="description" content="RoboScoutAI turns FRC match video into scouting signal for alliance selection." />
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles/tokens.css" />
+  <link rel="stylesheet" href="/static/styles/website.css" />
+</head>
+<body class="site">
+  <div class="site-hero-plane" aria-hidden="true">
+    <img class="site-hero-field" src="/static/fields/2026.png" alt="" width="1920" height="960" />
+    <div class="site-hero-veil"></div>
+    <svg class="site-hero-tracks" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice">
+      <path class="track track-a" d="M160 440 C 300 360, 420 300, 560 270 S 820 220, 980 180" />
+      <path class="track track-b" d="M140 500 C 320 460, 480 410, 640 390 S 880 340, 1040 300" />
+      <path class="track track-c" d="M180 280 C 340 240, 500 200, 680 170 S 900 130, 1080 110" />
+      <circle class="bot bot-blue" cx="980" cy="180" r="11" />
+      <circle class="bot bot-red" cx="1040" cy="300" r="11" />
+      <circle class="bot bot-blue" cx="1080" cy="110" r="11" />
+    </svg>
+  </div>
+
+  <header class="site-nav">
+    <a class="site-brand" href="/">
+      <img src="/static/icons/icon-64.png" width="34" height="34" alt="" />
+      <span>RoboScoutAI</span>
+    </a>
+    <nav class="site-nav-links">
+      <a href="#vision">Vision</a>
+      <a href="#how">Weekend</a>
+      <a class="site-nav-cta" href="/login">Sign in</a>
+    </nav>
+  </header>
+
+  <main class="site-hero">
+    <h1 class="site-logo-hero">RoboScoutAI</h1>
+    <p class="site-lede">Match video in. Alliance signal out — single VODs or full-event Vision tracking.</p>
+    <div class="site-cta-row">
+      <a class="btn-hero" href="/login">Enter studio</a>
+      <a class="btn-hero ghost" id="cta-register" href="/login?mode=register" hidden>Request access</a>
+    </div>
+  </main>
+
+  <section class="site-section" id="vision">
+    <h2>Vision when you need the whole event</h2>
+    <p>Run multi-camera tracking on a rented GPU, then pull rankings straight into the pick list.</p>
+  </section>
+
+  <section class="site-section" id="how">
+    <h2>Made for selection day</h2>
+    <p>Process matches overnight, compare alliances in the morning, walk into picks with a ranked board.</p>
+  </section>
+
+  <footer class="site-foot">
+    <span>RoboScoutAI</span>
+    <span>Vision includes Parallax (AGPL) by FRC 2102</span>
+  </footer>
+
+  <script>
+    fetch("/api/auth/status").then((r) => r.json()).then((s) => {
+      if (s.signed_in) location.replace("/app");
+      const reg = document.getElementById("cta-register");
+      if (reg && s.registration_open) reg.hidden = false;
+    }).catch(() => {});
+  </script>
+</body>
+</html>

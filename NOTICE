@@ -1,0 +1,19 @@
+RoboScoutAI
+===========
+
+This repository includes a vendored copy of Parallax (frc-vision-scorer) under
+the `parallax/` directory.
+
+Parallax
+--------
+Copyright (C) 2026 Nick Foote, FRC Team 2102 "Team Paradox"
+https://github.com/Paradox2102/frc-vision-scorer
+
+Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-only).
+See `parallax/LICENSE` for the full license text.
+
+Parallax builds on Ultralytics YOLO (AGPL-3.0) and downloads third-party models
+at runtime (notably Meta SAM 3 and DINOv3) under their own licenses.
+
+If you modify the Parallax code and provide it to users over a network, AGPL
+requires you to offer the complete corresponding source of your modified version.

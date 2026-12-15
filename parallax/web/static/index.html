@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RoboScout Vision</title>
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
+    <link rel="stylesheet" href="/static/style.css?v=20261203a">
+    <style>
+        /* Auto-calibration status chip in the event banner (see app.js startCalibChip). */
+        .calib-chip {
+            margin-left: auto;
+            font-size: 0.8rem;
+            padding: 0.2rem 0.7rem;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .calib-chip:hover { filter: brightness(1.2); }
+        .calib-chip--running { color: #9cc8ff; border-color: rgba(59, 130, 246, 0.6);
+                               background: rgba(59, 130, 246, 0.12);
+                               animation: calibChipPulse 1.6s ease-in-out infinite; }
+        .calib-chip--ready { color: #fcd34d; border-color: rgba(245, 158, 11, 0.6);
+                             background: rgba(245, 158, 11, 0.12); }
+        .calib-chip--ok { color: #86efac; border-color: rgba(34, 197, 94, 0.55);
+                          background: rgba(34, 197, 94, 0.1); }
+        .calib-chip--failed { color: #fca5a5; border-color: rgba(239, 68, 68, 0.6);
+                              background: rgba(239, 68, 68, 0.12); }
+        @keyframes calibChipPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+    </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body data-mode="standard">
+    <div class="container">
+        <header>
+            <h1><img class="brand-wordmark" src="/static/brand/wordmark-header.svg" alt="RoboScout Vision"></h1>
+            <button type="button" class="job-pill" id="jobPill" style="display:none;"></button>
+            <nav id="mainNav">
+                <button class="nav-btn active" data-view="scorer">Scorer</button>
+                <button class="nav-btn" data-view="replays">Replays</button>
+                <button class="nav-btn" data-view="history">Match History</button>
+                <a class="nav-btn" href="/scouting" style="text-decoration:none">Scouting</a>
+                <button class="nav-btn debug-only" data-view="gallery">Gallery</button>
+                <button class="nav-btn debug-only" data-view="settings">Settings</button>
+                <button class="nav-btn debug-only" data-view="calibration">Calibration</button>
+                <span class="mode-toggle" id="modeToggle" role="group" aria-label="UI mode">
+                    <button type="button" class="mode-toggle-btn" data-mode="standard">Standard</button>
+                    <button type="button" class="mode-toggle-btn" data-mode="debug">Debug</button>
+                </span>
+            </nav>
+        </header>
+
+        <!-- ===================== SCORER VIEW ===================== -->
+        <div id="scorerView">
+
+            <!-- Step 1: Event Setup -->
+            <section class="event-section" id="eventSection">
+                <div class="event-setup">
+                    <h2>Load Event</h2>
+                    <p class="hint">Paste a Blue Alliance event URL or event key to load teams and schedule.</p>
+                    <form id="eventForm">
+                        <div class="input-group">
+                            <input type="text" id="eventUrl" placeholder="https://www.thebluealliance.com/event/2026week0" required>
+                            <button type="submit" class="btn-primary">Load Event</button>
+                        </div>
+                    </form>
+                    <div id="eventStatus" class="event-status" style="display:none;"></div>
+                </div>
+            </section>
+
+            <!-- Step 2: OCR Region Setup (per-event) -->
+            <section class="ocr-setup-section" id="ocrSetupSection" style="display:none;">
+                <div class="event-banner" id="ocrEventBanner"></div>
+                <div class="ocr-setup">
+                    <h2>Scoreboard Setup</h2>
+                    <p class="hint">Mark the hub positions and score regions on the scoreboard. This only needs to be done once per event.</p>
+                    <div class="ocr-controls">
+                        <div class="ocr-loading" id="ocrLoading">
+                            <p>Grabbing a sample frame from this event's video (5-10 seconds)...</p>
+                        </div>
+                        <div class="ocr-draw-controls" id="ocrDrawControls" style="display:none;">
+                            <div class="setup-group">
+                                <span class="setup-label">1. Click on each hub:</span>
+                                <button class="btn-red" id="ocrMarkRedHub">Click RED Hub</button>
+                                <button class="btn-blue" id="ocrMarkBlueHub">Click BLUE Hub</button>
+                            </div>
+                            <div class="setup-group">
+                                <span class="setup-label">2. Draw score regions:</span>
+                                <button class="btn-red" id="ocrDrawRed">Draw RED Score</button>
+                                <button class="btn-blue" id="ocrDrawBlue">Draw BLUE Score</button>
+                                <button class="btn-secondary" id="ocrDrawClock">Draw Match Clock</button>
+                            </div>
+                            <div class="setup-group">
+                                <button class="btn-primary" id="ocrSaveBtn" disabled>Save & Continue</button>
+                                <button class="btn-secondary" id="ocrSkipBtn">Skip (use defaults)</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ocr-canvas-container" id="ocrCanvasContainer" style="display:none;">
+                        <canvas id="ocrCanvas"></canvas>
+                        <div class="ocr-status" id="ocrStatus"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Step 3: Match Selection + Video Upload -->
+            <section class="match-setup-section" id="matchSetupSection" style="display:none;">
+                <div class="event-banner" id="eventBanner"></div>
+                <div class="match-setup">
+                    <div class="match-select-group">
+                        <label for="matchSelect">Select Match:</label>
+                        <select id="matchSelect">
+                            <option value="">-- Choose a match --</option>
+                        </select>
+                    </div>
+                    <div id="matchTeams" class="match-teams" style="display:none;"></div>
+                    <div class="upload-area" id="uploadArea" style="display:none;">
+                        <form id="uploadForm">
+                            <div class="input-group">
+                                <label for="videoFile">Video File:</label>
+                                <input type="file" id="videoFile" accept="video/*">
+                            </div>
+                            <div class="divider">— OR —</div>
+                            <div class="input-group">
+                                <label for="youtubeUrl">YouTube URL:</label>
+                                <input type="text" id="youtubeUrl" placeholder="https://youtube.com/watch?v=...">
+                            </div>
+                            <!-- Team-number reader is no longer user-selected: jobs use
+                                 the server default (vllm), the phase-exclusive lifecycle
+                                 starts/stops the vLLM server around the phases that need
+                                 it, and reads fall back to the in-process model
+                                 automatically if it fails to come up. -->
+                            <div class="input-group debug-only">
+                                <label for="trackingBackend">Segmentation tracker:</label>
+                                <select id="trackingBackend">
+                                    <!-- options populated from /api/tracker_models -->
+                                </select>
+                                <small style="color:#889;display:block;margin-top:4px;">
+                                    SAM 3 is the default: best identity in full-match A/B testing
+                                    (6/6 confirmed on qm24) at roughly half the wall-clock.
+                                    SAM 2.1 remains as the legacy fallback.
+                                </small>
+                            </div>
+                            <div class="input-group debug-only" id="teamReaderGroup">
+                                <label for="teamReader">Bumper reader backend:</label>
+                                <select id="teamReader">
+                                    <option value="" selected>Server default</option>
+                                    <option value="jev">Jev (TypeSafe, cloud, no GPU)</option>
+                                    <option value="vllm">vLLM (local Qwen on GPU)</option>
+                                    <option value="clef">Clef (Cloudflare Workers AI, no GPU)</option>
+                                </select>
+                                <small style="color:#889;display:block;margin-top:4px;">
+                                    The server default comes from TEAM_READER (Jev unless the
+                                    server was started with TEAM_READER=vllm). Jev and Clef pick
+                                    the team from the full match roster in the cloud and never
+                                    start vLLM; Jev needs JEV_TYPESAFE_API_TOKEN, Clef needs
+                                    CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN in .env. If a
+                                    cloud reader's quota or auth fails, reads stop for that job
+                                    (no local fallback). vLLM reads on the local GPU with the
+                                    model picked below.
+                                </small>
+                            </div>
+                            <div class="input-group debug-only" id="clefModelGroup" style="display:none;">
+                                <label for="clefModel">Clef model:</label>
+                                <select id="clefModel">
+                                    <option value="clef-flash" selected>clef-flash ($0.038/M tokens)</option>
+                                    <option value="clef">clef ($0.24/M tokens)</option>
+                                    <option value="clef-omni">clef-omni ($0.15/M tokens)</option>
+                                </select>
+                            </div>
+                            <div class="input-group debug-only" id="vlmModelGroup">
+                                <label for="vlmModel">Bumper reader model:</label>
+                                <select id="vlmModel">
+                                    <!-- options populated from /api/vlm_models -->
+                                </select>
+                                <small style="color:#889;display:block;margin-top:4px;">
+                                    Which model reads bumper numbers. All are served by the
+                                    vLLM reader in HF format; the default (Qwen3-VL-4B) is
+                                    fastest. Models marked “needs download” are fetched from
+                                    Hugging Face on first use, so the first run is slower.
+                                </small>
+                            </div>
+                            <div class="input-group debug-only" id="sam3ChunkGroup">
+                                <label for="sam3ChunkFrames">SAM 3 chunk window (frames):</label>
+                                <input type="number" id="sam3ChunkFrames" min="16" max="2000" step="50" placeholder="400 (default)">
+                                <small style="color:#889;display:block;margin-top:4px;">
+                                    Frames per GPU-resident tracking window. A VRAM-fit knob,
+                                    not a speed knob — identity was flat from 150–800 in testing.
+                                    Tracking has the whole GPU (the vLLM reader is stopped during
+                                    this phase), so the 400 default is fine; leave empty.
+                                </small>
+                            </div>
+                            <div class="input-group debug-only" id="sam2ModelGroup">
+                                <label for="sam2ModelSize">Model size (SAM 2 only):</label>
+                                <select id="sam2ModelSize">
+                                    <!-- options populated from /api/tracker_models -->
+                                </select>
+                                <small style="color:#889;display:block;margin-top:4px;">
+                                    Smaller = faster, coarser masks; larger = slower, finer masks.
+                                    Sizes marked “needs download” have no checkpoint on disk yet.
+                                </small>
+                            </div>
+                            <div class="input-group debug-only" id="sam2VramGroup">
+                                <label for="sam2MaxGpuFrames">VRAM budget (SAM 2 only, frames):</label>
+                                <input type="number" id="sam2MaxGpuFrames" min="0" step="100" placeholder="0 = auto (CPU offload)">
+                                <small style="color:#889;display:block;margin-top:4px;">
+                                    &gt; 0 keeps SAM2 tensors on the GPU (no CPU offload, much faster per frame)
+                                    and raises frame-skip so the match fits in this many tracked frames.
+                                    ~12&nbsp;MiB VRAM per frame, e.g. 1200 ≈ 14&nbsp;GiB. Trades temporal resolution for speed.
+                                </small>
+                            </div>
+                            <div class="input-group">
+                                <label><input type="checkbox" id="autoPeriodOnly"> Auto period only</label>
+                                <small style="color:#889;display:block;margin-top:4px;">
+                                    Process only the autonomous window (located via the match
+                                    clock) instead of the full match. Use this to compare against
+                                    Manta human-scouted auto paths. Needs a clean clock lock on the
+                                    auto countdown.
+                                </small>
+                            </div>
+                            <div class="input-group debug-only">
+                                <label><input type="checkbox" id="fieldWireframeOverlay"> Field wireframe overlay</label>
+                                <small style="color:#889;display:block;margin-top:4px;">
+                                    Draw the reprojected field (perimeter, grid, hubs, bumps,
+                                    towers, trenches) over the main view — baked into the live
+                                    stream and the recorded replay. Use it to check the calibration
+                                    and results line up with the real field.
+                                </small>
+                            </div>
+                            <button type="submit" class="btn-primary">Analyze Video</button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Status Bar -->
+            <div class="status-bar" id="statusBar">
+                <span id="statusText">Ready</span>
+                <div class="progress-container">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+            </div>
+
+            <!-- Degradation warnings: results-threatening problems, kept visible -->
+            <div class="degradation-banner" id="degradationBanner" style="display:none;">
+                <strong id="degradationTitle">⚠ Results may be incomplete</strong>
+                <ul id="degradationList"></ul>
+            </div>
+
+            <!-- Calibration-drift recovery affordances (recalibrate link / continue-analysis
+                 button): visible in both modes so a Standard-mode user isn't stranded when
+                 the status log (debug-only) is hidden. -->
+            <div class="recovery-actions" id="recoveryActions" style="display:none;"></div>
+
+            <!-- Rolling status history: progress detail that would otherwise be overwritten -->
+            <div class="status-log debug-only" id="statusLog" style="display:none;"></div>
+
+            <!-- Diagnostic viewer: raw NDJSON diagnostic stream for the running/loaded job -->
+            <button class="btn-small debug-only" id="diagnosticToggleBtn" style="display:none;">Diagnostics</button>
+            <div class="diagnostic-panel debug-only" id="diagnosticPanel" style="display:none;">
+                <div class="diagnostic-toolbar">
+                    <input type="text" id="diagnosticFilter" placeholder="Filter…">
+                    <button class="btn-small" id="diagnosticReloadBtn">Reload</button>
+                </div>
+                <div class="diagnostic-status" id="diagnosticStatus"></div>
+                <pre class="diagnostic-lines" id="diagnosticLines"></pre>
+            </div>
+
+            <div class="inference-controls" id="inferenceControls" style="display:none;">
+                <button id="startInferenceBtn" class="inference-btn start-btn" style="display:none;">Start Inference</button>
+                <button id="pauseInferenceBtn" class="inference-btn pause-btn" style="display:none;">Pause</button>
+                <button id="resumeInferenceBtn" class="inference-btn resume-btn" style="display:none;">Resume</button>
+                <button id="stopInferenceBtn" class="inference-btn stop-btn" style="display:none;">Stop</button>
+            </div>
+
+            <!-- Step 3: Video + Live Results -->
+            <section class="main-layout" id="videoSection" style="display: none;">
+                <div class="video-column">
+                    <div class="hud-overlay">
+                        <div class="hud-left">
+                            <span class="hud-item debug-only"><span class="hud-label">Tracker</span> <span id="hudBackend" class="hud-backend">—</span></span>
+                            <span class="hud-item debug-only"><span class="hud-label">Frame</span> <span id="hudFrame">0 / 0</span></span>
+                            <span class="hud-item debug-only"><span class="hud-label">FPS</span> <span id="hudFps">0</span></span>
+                            <span class="hud-item debug-only"><span class="hud-label">Reader</span> <span id="hudReader">local idle</span></span>
+                            <span class="hud-item standard-only"><span class="hud-label">Teams</span> <span id="hudTeams">0 / 6</span></span>
+                            <span class="hud-item debug-only"><span class="hud-label">Started</span> <span id="hudStartTime">—</span></span>
+                            <span class="hud-item"><span class="hud-label">Elapsed</span> <span id="hudElapsed">0:00</span></span>
+                        </div>
+                        <div class="hud-scores">
+                            <div class="score-chip blue">
+                                <span class="score-label">BLUE</span>
+                                <span class="score-value" id="scoreBlue">0</span>
+                            </div>
+                            <div class="score-chip red">
+                                <span class="score-label">RED</span>
+                                <span class="score-value" id="scoreRed">0</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="video-container">
+                        <!-- Tracking phase: per-view seed frames + propagation progress.
+                             Hidden once the analysis loop starts streaming overlay frames. -->
+                        <div id="trackingPanel" class="tracking-panel debug-only" style="display:none;">
+                            <div class="tracking-panel-title">Tracking phase — per-camera propagation</div>
+                            <div id="trackingCards" class="tracking-cards"></div>
+                        </div>
+                        <canvas id="videoCanvas"></canvas>
+                    </div>
+                </div>
+
+                <div class="alliance-column">
+                    <div class="alliance-card blue">
+                        <div class="alliance-header blue">
+                            <span class="alliance-title">BLUE ALLIANCE</span>
+                            <span class="alliance-score" id="blueAllianceScore">0</span>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr><th>Robot</th><th>Team</th><th>Goals</th></tr>
+                            </thead>
+                            <tbody id="blueRobotsTable">
+                                <tr><td colspan="3" class="empty-state">Waiting for detection...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="alliance-card red">
+                        <div class="alliance-header red">
+                            <span class="alliance-title">RED ALLIANCE</span>
+                            <span class="alliance-score" id="redAllianceScore">0</span>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr><th>Robot</th><th>Team</th><th>Goals</th></tr>
+                            </thead>
+                            <tbody id="redRobotsTable">
+                                <tr><td colspan="3" class="empty-state">Waiting for detection...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="vlm-card debug-only">
+                        <div class="vlm-header">BUMPER READS</div>
+                        <div class="vlm-crops" id="vlmCrops">
+                            <p class="empty-state">No VLM crops sent yet</p>
+                        </div>
+                    </div>
+
+                    <div class="timeline-card">
+                        <div class="timeline-header">SCORING EVENTS</div>
+                        <div class="timeline-container" id="timelineContainer">
+                            <p class="empty-state">No events yet</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Step 4: Post-Inference Edit & Save -->
+            <section class="results-section" id="resultsSection" style="display:none;">
+                <h2>Review & Save Results</h2>
+                <div class="processing-time-card debug-only" id="processingTimeCard" style="display:none;">
+                    <h3>Processing Time</h3>
+                    <div class="timing-breakdown" id="processingTimeBreakdown"></div>
+                </div>
+                <div class="results-layout">
+                    <!-- TBA Ground Truth -->
+                    <div class="ground-truth-card" id="groundTruthCard">
+                        <h3>TBA Ground Truth</h3>
+                        <div class="gt-scores">
+                            <div class="gt-alliance blue">
+                                <span class="gt-label">Blue Hub Total</span>
+                                <span class="gt-value" id="gtBlueTotal">—</span>
+                            </div>
+                            <div class="gt-alliance red">
+                                <span class="gt-label">Red Hub Total</span>
+                                <span class="gt-value" id="gtRedTotal">—</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Editable Results -->
+                    <div class="edit-card blue">
+                        <h3>Blue Alliance</h3>
+                        <table class="edit-table">
+                            <thead>
+                                <tr><th>Position</th><th>Team #</th><th>Predicted</th><th>Corrected</th></tr>
+                            </thead>
+                            <tbody id="editBlueTable"></tbody>
+                            <tfoot>
+                                <tr class="total-row">
+                                    <td colspan="2">Total</td>
+                                    <td id="editBluePredTotal">0</td>
+                                    <td id="editBlueCorrTotal">—</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <div class="edit-card red">
+                        <h3>Red Alliance</h3>
+                        <table class="edit-table">
+                            <thead>
+                                <tr><th>Position</th><th>Team #</th><th>Predicted</th><th>Corrected</th></tr>
+                            </thead>
+                            <tbody id="editRedTable"></tbody>
+                            <tfoot>
+                                <tr class="total-row">
+                                    <td colspan="2">Total</td>
+                                    <td id="editRedPredTotal">0</td>
+                                    <td id="editRedCorrTotal">—</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <div class="notes-card">
+                        <label for="matchNotes">Notes:</label>
+                        <textarea id="matchNotes" rows="3" placeholder="Optional notes about this match..."></textarea>
+                    </div>
+
+                    <div class="save-actions">
+                        <button class="btn-primary" id="saveResultsBtn">Save Results</button>
+                        <button class="btn-secondary" id="newMatchBtn">Analyze Another Match</button>
+                        <span id="saveStatus" class="save-status"></span>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- ===================== HISTORY VIEW ===================== -->
+        <div id="historyView" style="display:none;">
+            <section class="history-section">
+                <div class="history-filter-bar" id="historyFilterBar" style="display:none;">
+                    <label for="historyEventFilter">Filter by event:</label>
+                    <select id="historyEventFilter">
+                        <option value="all">All Events</option>
+                    </select>
+                </div>
+                <div id="historyContent">
+                    <p class="empty-state">Loading match history...</p>
+                </div>
+            </section>
+
+            <!-- History Detail Modal -->
+            <div class="modal-overlay" id="matchDetailModal" style="display:none;">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h3 id="modalTitle">Match Details</h3>
+                        <button class="modal-close" id="modalClose">&times;</button>
+                    </div>
+                    <div class="modal-body" id="modalBody"></div>
+                    <div class="modal-footer">
+                        <button class="btn-primary" id="modalSaveBtn">Save Changes</button>
+                        <button class="btn-secondary" id="modalCancelBtn">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== REPLAYS VIEW ===================== -->
+        <div id="replaysView" style="display:none;">
+            <section class="replays-section">
+                <div class="replays-library" id="replaysLibrary">
+                    <div id="replaysGrid" class="replays-grid">
+                        <p class="empty-state">Loading replays...</p>
+                    </div>
+                </div>
+
+                <!-- Replay Player -->
+                <div class="replay-player" id="replayPlayer" style="display:none;">
+                    <div class="replay-player-bar">
+                        <button class="btn-small" id="replayBackBtn">&larr; Back to Library</button>
+                        <span class="replay-player-label" id="replayPlayerLabel"></span>
+                        <span class="replay-player-id debug-only" id="replayPlayerId" title="Job ID"></span>
+                        <span class="replay-export-group">
+                            <button class="btn-small debug-only" id="replayDiagnosticToggleBtn">Diagnostics</button>
+                            <a class="btn-small" id="replayDownloadVideo" download>&#11015; Video</a>
+                            <a class="btn-small debug-only" id="replayDownloadData" download>&#11015; Data (JSON)</a>
+                        </span>
+                    </div>
+                    <div class="diagnostic-panel debug-only" id="replayDiagnosticPanel" style="display:none;">
+                        <div class="diagnostic-toolbar">
+                            <input type="text" id="replayDiagnosticFilter" placeholder="Filter…">
+                            <button class="btn-small" id="replayDiagnosticReloadBtn">Reload</button>
+                        </div>
+                        <div class="diagnostic-status" id="replayDiagnosticStatus"></div>
+                        <pre class="diagnostic-lines" id="replayDiagnosticLines"></pre>
+                    </div>
+                    <section class="main-layout">
+                        <div class="video-column">
+                            <div class="hud-overlay">
+                                <div class="hud-left">
+                                    <span class="hud-item"><span class="hud-label">Frame</span> <span id="replayHudFrame">0 / 0</span></span>
+                                    <span class="hud-item"><span class="hud-label">Time</span> <span id="replayHudTime">0:00</span></span>
+                                </div>
+                                <div class="hud-scores">
+                                    <div class="score-chip blue">
+                                        <span class="score-label">BLUE</span>
+                                        <span class="score-value" id="replayScoreBlue">0</span>
+                                    </div>
+                                    <div class="score-chip red">
+                                        <span class="score-label">RED</span>
+                                        <span class="score-value" id="replayScoreRed">0</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="video-container">
+                                <video id="replayVideo" controls playsinline preload="metadata" style="width:100%;display:block;height:auto;"></video>
+                                <div class="replay-render-state" id="replayRenderState" style="display:none;">
+                                    <span id="replayRenderText"></span>
+                                    <button class="btn-small" id="replayRenderRetryBtn" style="display:none;">Retry</button>
+                                </div>
+                            </div>
+                            <div class="replay-timing-card debug-only" id="replayTimingCard" style="display:none;">
+                                <div class="timeline-header">PROCESSING TIME</div>
+                                <div class="timing-breakdown" id="replayTimingBreakdown"></div>
+                            </div>
+                        </div>
+
+                        <div class="alliance-column">
+                            <div class="alliance-card blue">
+                                <div class="alliance-header blue">
+                                    <span class="alliance-title">BLUE ALLIANCE</span>
+                                    <span class="alliance-score" id="replayBlueAllianceScore">0</span>
+                                </div>
+                                <table>
+                                    <thead>
+                                        <tr><th>Robot</th><th>Team</th><th>Goals</th></tr>
+                                    </thead>
+                                    <tbody id="replayBlueRobotsTable">
+                                        <tr><td colspan="3" class="empty-state">No robots</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="alliance-card red">
+                                <div class="alliance-header red">
+                                    <span class="alliance-title">RED ALLIANCE</span>
+                                    <span class="alliance-score" id="replayRedAllianceScore">0</span>
+                                </div>
+                                <table>
+                                    <thead>
+                                        <tr><th>Robot</th><th>Team</th><th>Goals</th></tr>
+                                    </thead>
+                                    <tbody id="replayRedRobotsTable">
+                                        <tr><td colspan="3" class="empty-state">No robots</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="timeline-card">
+                                <div class="timeline-header">SCORING EVENTS</div>
+                                <div class="timeline-container" id="replayTimelineContainer">
+                                    <p class="empty-state">No events</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <div id="replayReviewCard" class="card" style="display:none">
+                        <h3>Review &amp; correct identities</h3>
+                        <div id="replayReviewGrid" class="review-grid"></div>
+                        <div class="replay-render-bar" id="replayRenderBar" style="display:none;">
+                            <button class="btn-small" id="replayRerenderBtn">Re-render video</button>
+                            <span class="review-status" id="replayRerenderStatus"></span>
+                        </div>
+                        <div class="replay-render-stats" id="replayRenderStats" style="display:none;"></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div id="galleryView" style="display:none">
+          <div class="card">
+            <h2>Appearance gallery</h2>
+            <input id="galleryEventKey" type="text" placeholder="event key (e.g. 2026x)">
+            <button id="galleryLoadBtn">Load</button>
+          </div>
+          <div id="galleryGrid" class="gallery-list"></div>
+        </div>
+
+        <div id="settingsView" style="display:none">
+          <div class="card">
+            <h2>Settings</h2>
+            <p class="settings-note">
+              Launch profile (env vars) provides the defaults; changes here
+              apply to jobs submitted afterwards and last until the server
+              restarts. The running job keeps the config it started with.
+              Per-job <code>config_json</code> still wins over everything.
+            </p>
+            <button id="settingsResetBtn" class="settings-reset-all">Reset all to launch profile</button>
+          </div>
+          <input id="settingsFilter" type="text" class="settings-filter" placeholder="Filter by name or env var…">
+          <div id="settingsList" class="settings-list"></div>
+        </div>
+
+        <div id="calibrationView" style="display:none">
+          <iframe id="calibrationFrame" title="Field calibration" style="width:100%; border:0; display:block;"></iframe>
+        </div>
+
+    </div>
+
+    <script src="/static/app.js?v=20260707b"></script>
+
+        <p class="agpl-credit">RoboScout Vision · vision engine based on <a href="https://github.com/Paradox2102/frc-vision-scorer" target="_blank" rel="noopener">Parallax</a> by FRC 2102 (AGPL-3.0). Source in <code>parallax/</code>.</p>
+
+</body>
+</html>

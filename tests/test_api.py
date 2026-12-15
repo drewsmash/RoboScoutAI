@@ -14,6 +14,43 @@ def test_health():
     body = res.json()
     assert body["status"] == "ok"
     assert "version" in body
+    assert body["parallax"]["available"] is True
+
+
+def test_parallax_status_and_new_season():
+    res = client.get("/api/parallax/status")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["available"] is True
+    assert body["license"] == "AGPL-3.0-only"
+    assert body["name"] == "RoboScout Vision"
+    season = client.get("/api/game/new-season", params={"year": 2027})
+    assert season.status_code == 200
+    plan = season.json()
+    assert plan["year"] == 2027
+    assert plan["template_exists"] is True
+    assert "parallax" in plan
+
+
+def test_vision_import_into_scoutbook(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROBOSCOUT_DATA", str(tmp_path))
+    monkeypatch.setenv("RAMSCOUT_DATA", str(tmp_path))
+    res = client.post(
+        "/api/parallax/import",
+        json={
+            "replace_event": True,
+            "payload": {
+                "schema": "frc-vision-scorer.scouting",
+                "event_key": "2026api",
+                "metric": "defense",
+                "teams": {"9999": {"team_number": 9999, "defense_s": 3}},
+            },
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["ok"] is True
+    assert body["cards_added"] == 1
 
 
 def test_version_endpoint():
@@ -25,7 +62,9 @@ def test_version_endpoint():
     assert "platform" in body
 
 
-def test_index_serves_dark_ui():
+def test_index_serves_dark_ui(monkeypatch):
+    # Desktop / source default: studio at /. Website auth must not leak from the shell.
+    monkeypatch.setenv("ROBOSCOUT_AUTH_MODE", "off")
     res = client.get("/")
     assert res.status_code == 200
     assert "RoboScoutAI" in res.text
@@ -35,6 +74,7 @@ def test_index_serves_dark_ui():
     assert 'data-view="playbook"' in res.text
     assert 'data-view="settings"' in res.text
     assert 'id="use-local-scout"' in res.text
+    assert "Syne" in res.text or "DM Sans" in res.text
 
 
 def test_demo_job_honors_local_scout_setting():

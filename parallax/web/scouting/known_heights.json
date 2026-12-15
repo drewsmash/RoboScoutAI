@@ -1,0 +1,7 @@
+{
+  "2026": {
+    "heights_in": {},
+    "estimates_in": {"3128": 29.0},
+    "source": "heights_in = measured robot heights only (tape or CAD); none yet. estimates_in = a person's estimate, used only to give tall robots a height range: 3128 at about 29 in (Nick Foote, 2026-12-09; first entered as 30 on 2026-12-08, also an estimate; a box fitted to its outline reads about 25 in)."
+  }
+}

@@ -1,0 +1,6 @@
+# uv --override file for requirements-runpod.txt.
+# ultralytics depends on the GUI build (opencv-python), and the resolver could
+# pick a different version whose cv2 would shadow the headless build the app
+# runs on locally. Pin it to the same version; bootstrap.sh then removes it and
+# force-reinstalls opencv-python-headless so cv2 needs no libGL.
+opencv-python==5.1.0.95

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>RoboScoutAI</title>
   <meta name="color-scheme" content="dark" />
-  <meta name="theme-color" content="#0b0d10" />
+  <meta name="theme-color" content="#050607" />
   <meta name="application-name" content="RoboScoutAI" />
   <meta name="apple-mobile-web-app-title" content="RoboScoutAI" />
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
@@ -14,52 +14,55 @@
   <link rel="manifest" href="/static/manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles/tokens.css" />
   <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles/website.css" />
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div>
   <div class="app-shell" id="app-shell">
-    <aside class="sidebar" id="sidebar" aria-label="Primary">
+    <header class="sidebar" id="sidebar" aria-label="Primary">
       <button type="button" class="sidebar-brand" id="nav-home" title="Home">
-        <img class="mark-img" src="/static/icons/icon-64.png" width="32" height="32" alt="" />
+        <img class="mark-img" src="/static/icons/icon-64.png" width="34" height="34" alt="" />
         <span class="sidebar-brand-text">
           <span class="wordmark">RoboScoutAI</span>
-          <span class="tagline" id="game-tagline">FRC analysis studio</span>
+          <span class="tagline" id="game-tagline">Field signal</span>
         </span>
       </button>
       <nav class="sidebar-nav">
-        <button type="button" class="nav-item is-active" data-nav="home"><span class="nav-ico" aria-hidden="true">⌂</span><span>Home</span></button>
-        <button type="button" class="nav-item" data-nav="matches"><span class="nav-ico" aria-hidden="true">▣</span><span>Matches</span></button>
-        <button type="button" class="nav-item" data-nav="studio"><span class="nav-ico" aria-hidden="true">▶</span><span>Field</span></button>
-        <button type="button" class="nav-item" data-nav="playbook"><span class="nav-ico" aria-hidden="true">≡</span><span>Play-by-play</span></button>
-        <button type="button" class="nav-item" data-nav="robots"><span class="nav-ico" aria-hidden="true">⬡</span><span>Robots</span></button>
-        <button type="button" class="nav-item" data-nav="picklist" id="nav-scoutbook"><span class="nav-ico" aria-hidden="true">☰</span><span>Pick List</span></button>
-        <button type="button" class="nav-item" data-nav="teams"><span class="nav-ico" aria-hidden="true">◎</span><span>Teams</span></button>
-        <button type="button" class="nav-item" data-nav="compare"><span class="nav-ico" aria-hidden="true">⇄</span><span>Compare</span></button>
-        <button type="button" class="nav-item" data-nav="tools"><span class="nav-ico" aria-hidden="true">▦</span><span>Tools</span></button>
-        <button type="button" class="nav-item" data-nav="settings"><span class="nav-ico" aria-hidden="true">⚙</span><span>Settings</span></button>
+        <button type="button" class="nav-item is-active" data-nav="home"><span class="nav-ico" aria-hidden="true"></span><span>Home</span></button>
+        <button type="button" class="nav-item" data-nav="matches"><span class="nav-ico" aria-hidden="true"></span><span>Matches</span></button>
+        <button type="button" class="nav-item" data-nav="studio"><span class="nav-ico" aria-hidden="true"></span><span>Field</span></button>
+        <button type="button" class="nav-item" data-nav="playbook"><span class="nav-ico" aria-hidden="true"></span><span>Play-by-play</span></button>
+        <button type="button" class="nav-item" data-nav="robots"><span class="nav-ico" aria-hidden="true"></span><span>Robots</span></button>
+        <button type="button" class="nav-item" data-nav="picklist" id="nav-scoutbook"><span class="nav-ico" aria-hidden="true"></span><span>Pick List</span></button>
+        <button type="button" class="nav-item" data-nav="teams"><span class="nav-ico" aria-hidden="true"></span><span>Teams</span></button>
+        <button type="button" class="nav-item" data-nav="compare"><span class="nav-ico" aria-hidden="true"></span><span>Compare</span></button>
+        <button type="button" class="nav-item" data-nav="tools"><span class="nav-ico" aria-hidden="true"></span><span>Tools</span></button>
+        <button type="button" class="nav-item" data-nav="settings"><span class="nav-ico" aria-hidden="true"></span><span>Settings</span></button>
       </nav>
       <div class="sidebar-foot">
-        <button type="button" class="sidebar-collapse" id="sidebar-toggle" aria-label="Collapse sidebar">‹</button>
+        <button type="button" class="sidebar-collapse" id="sidebar-toggle" aria-label="Toggle menu">☰</button>
+        <span class="chip ghost" id="auth-user-chip" hidden title="Signed in"></span>
+        <button type="button" class="chip ghost" id="auth-logout" hidden>Sign out</button>
         <span class="chip version" id="version-chip" title="App version">…</span>
         <button type="button" class="chip update" id="update-chip" hidden>Update</button>
       </div>
-    </aside>
+    </header>
     <div class="shell-main">
   <header class="topbar topbar-compact">
-    <div class="topbar-title" id="topbar-title">Analyze a match</div>
+    <div class="topbar-title" id="topbar-title">Home</div>
     <div class="top-actions">
-      <button type="button" class="btn primary small" id="cta-analyze">Analyze a match</button>
+      <button type="button" class="btn primary small" id="cta-analyze">New match</button>
       <span class="chip ghost" id="motion-chip" title="Motion preference">Motion</span>
     </div>
   </header>
 
   <section class="composer view-panel is-active" id="composer" data-view="home">
-    <p class="eyebrow">Home</p>
-    <h1>Watch the match. Scout every robot.</h1>
-    <p class="lede">Paste a recorded FRC match YouTube link or upload a VOD. Tracking uses the <strong>top overview camera only</strong> — lock the crop, confirm the field map, then review uncertain moments. TBA is optional for nicknames.</p>
+    <p class="eyebrow">Start here</p>
+    <h1>Scout from the broadcast.</h1>
+    <p class="lede">Paste a YouTube VOD or drop a file. RoboScout reads the top overview, maps the field, and builds your pick list.</p>
 
     <form id="start-form" class="composer-card" autocomplete="off">
       <label class="field grow">
@@ -67,10 +70,10 @@
         <input id="url" name="url" type="url" placeholder="https://www.youtube.com/watch?v=…" />
       </label>
       <label class="field grow">
-        <span>Or upload a downloaded VOD (preferred if YouTube blocks)</span>
+        <span>Or upload a VOD</span>
         <input id="video-file" name="video_file" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,.mp4,.webm,.mov,.mkv" />
       </label>
-      <p class="hint" id="upload-hint">Upload skips YouTube entirely. You can also drop a video file on this card. Keep a YouTube URL only if you want title/team metadata from the listing.</p>
+      <p class="hint" id="upload-hint">Upload skips YouTube. You can also drop a file on this form.</p>
       <p class="hint" id="cookies-status" hidden></p>
       <div class="composer-row">
         <label class="field">
@@ -86,10 +89,10 @@
         <button type="submit" class="btn primary" id="analyze-btn">
           <span>Analyze match</span>
         </button>
-        <button type="button" class="btn tonal" id="demo-btn">Try a sample match</button>
+        <button type="button" class="btn tonal" id="demo-btn">Try a sample</button>
       </div>
-      <p class="hint" id="tracker-help">Tracking uses the best local method, then the onboard scout model reads the play-by-play. Crop, keys, and that model are in Settings. <button type="button" class="btn tonal small" id="home-open-settings">Open settings</button></p>
-      <p class="hint">Use a posted match VOD, not a live stream. If YouTube blocks the download, upload the file. Cookies can live next to the EXE, in <code>%APPDATA%\RoboScoutAI\cookies.txt</code>, or in <code>YTDLP_COOKIES</code>.</p>
+      <p class="hint" id="tracker-help">Crop, API keys, and the onboard scout model live in Settings. <button type="button" class="btn tonal small" id="home-open-settings">Open settings</button></p>
+      <p class="hint">Posted VODs only — not live streams. If YouTube blocks, upload the file or set cookies via <code>YTDLP_COOKIES</code>.</p>
     </form>
     <div class="yt-help" id="yt-help" hidden>
       <strong>YouTube download blocked.</strong>
@@ -185,6 +188,24 @@
         <h3>Scout book</h3>
         <button type="button" class="btn tonal small" id="settings-clear-book">Clear scout book</button>
         <p class="tool-meta">Removes saved matches and pick ranks in this browser. Notes stay until you clear them on Teams.</p>
+      </article>
+      <article class="tool-block" id="gpu-rent-block">
+        <h3>Rent GPU</h3>
+        <p class="tool-meta">Vision wants ~24&nbsp;GB+ VRAM. Rent from <strong>RunPod</strong> or <strong>vast.ai</strong> — CLI ships the pod; API keys stay on your machine.</p>
+        <p class="tool-meta" id="gpu-rent-status">Checking rental keys…</p>
+        <ul class="tool-meta" id="gpu-rent-providers"></ul>
+        <p class="tool-meta" id="gpu-rent-hint">Docs: <code>docs/GPU_RENTAL.md</code>. From <code>parallax/</code>: <code>alias rp='.venv/bin/python deploy/runpod/runpod_cli.py'</code> then <code>rp gpus</code> / <code>rp vast-offers</code>.</p>
+      </article>
+      <article class="tool-block" id="parallax-block">
+        <h3>RoboScout Vision</h3>
+        <p class="tool-meta">Our multi-camera field engine (Parallax upstream, AGPL) under <code>parallax/</code>. Docker: set free ports in <code>.env.docker</code>, then <code>docker compose up</code>. Prefer local team reader; optional GPU for SAM 3.</p>
+        <p class="tool-meta" id="parallax-status">Checking Vision…</p>
+        <div class="composer-actions tight">
+          <button type="button" class="btn tonal small" id="parallax-start">Start Vision</button>
+          <button type="button" class="btn tonal small" id="parallax-stop">Stop</button>
+          <a class="btn tonal small" id="parallax-open" href="http://127.0.0.1:8100/" target="_blank" rel="noopener">Open Vision UI</a>
+        </div>
+        <p class="tool-meta" id="parallax-season-hint">Import scouting JSON into Scoutbook via <code>POST /api/parallax/import</code>. New year checklist: <code>docs/PARALLAX.md</code> · Docker: <code>docs/DOCKER.md</code>.</p>
       </article>
     </div>
   </section>

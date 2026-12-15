@@ -1777,8 +1777,8 @@ function persistSettings() {
 }
 
 const VIEW_TITLES = {
-  home: "Analyze a match",
-  matches: "Match library",
+  home: "Home",
+  matches: "Matches",
   studio: "Field",
   playbook: "Play-by-play",
   robots: "Robots",
@@ -1833,6 +1833,83 @@ function renderMatchLibrary() {
     .join("");
 }
 
+function renderAuthChrome() {
+  fetch("/api/auth/status")
+    .then((r) => r.json())
+    .then((s) => {
+      const chip = $("auth-user-chip");
+      const logout = $("auth-logout");
+      document.body.classList.toggle("website-mode", !!s.enabled);
+      if (!s.enabled) {
+        if (chip) chip.hidden = true;
+        if (logout) logout.hidden = true;
+        return;
+      }
+      if (!s.signed_in) {
+        location.replace("/login?next=/app");
+        return;
+      }
+      if (chip) {
+        chip.hidden = false;
+        chip.textContent = s.user?.name || s.user?.email || "Signed in";
+      }
+      if (logout) logout.hidden = false;
+    })
+    .catch(() => {});
+}
+
+function renderGpuRentalStatus() {
+  const el = $("gpu-rent-status");
+  const list = $("gpu-rent-providers");
+  if (!el) return;
+  fetch("/api/gpu/rental")
+    .then((r) => r.json())
+    .then((s) => {
+      const providers = s.providers || [];
+      const ready = providers.filter((p) => p.configured).map((p) => p.name);
+      el.textContent = ready.length
+        ? `Keys ready: ${ready.join(", ")}. Rent from a terminal (web UI never charges).`
+        : "No RUNPOD_API / VASTAI_API in parallax/.env yet — add one to rent.";
+      if (list) {
+        list.innerHTML = providers
+          .map(
+            (p) =>
+              `<li><a href="${escapeHtml(p.url)}" target="_blank" rel="noopener">${escapeHtml(p.name)}</a> — ${escapeHtml(p.best_for)} · ${p.configured ? "key set" : "key missing"}</li>`
+          )
+          .join("");
+      }
+    })
+    .catch(() => {
+      el.textContent = "Could not load GPU rental status.";
+    });
+}
+
+function renderParallaxStatus() {
+  const el = $("parallax-status");
+  if (!el) return;
+  fetch("/api/parallax/status")
+    .then((r) => r.json())
+    .then((s) => {
+      if (!s.available) {
+        el.textContent = "Vision engine (parallax/) not found in this checkout.";
+        return;
+      }
+      const env = s.env || {};
+      const keys = [
+        env.tba ? "TBA" : null,
+        env.hf ? "HF" : null,
+        env.jev ? "Jev" : null,
+      ].filter(Boolean);
+      const name = s.name || "RoboScout Vision";
+      el.textContent = `${name}: ${s.running || s.reachable ? "up" : "stopped"} · weights ${s.weights_ready}/${s.weights_total} · keys ${keys.length ? keys.join(", ") : "local reader"} · ${(s.upstream_sha || "").slice(0, 10) || "n/a"}`;
+      const open = $("parallax-open");
+      if (open && s.ui_url) open.href = s.ui_url;
+    })
+    .catch(() => {
+      el.textContent = "Could not read Vision status.";
+    });
+}
+
 function renderSettingsPanel() {
   const depth = $("settings-depth");
   const depsEl = $("settings-deps");
@@ -1842,6 +1919,8 @@ function renderSettingsPanel() {
     if (depsEl) depsEl.textContent = "Checking installed packages…";
     const scoutEl = $("settings-scout-model");
     if (scoutEl) scoutEl.textContent = "Local scout model: checking…";
+  renderParallaxStatus();
+  renderGpuRentalStatus();
   Promise.all([
     fetch("/api/trackers").then((r) => r.json()).catch(() => ({})),
     fetch("/api/health").then((r) => r.json()).catch(() => ({})),
@@ -1990,8 +2069,31 @@ function initShell() {
   ["motion-select", "crop-top", "crop-bottom", "top-overview-only", "auto-multicam", "use-local-scout", "tba-key", "openai-key", "google-key", "ai-gateway-key"].forEach((id) => {
     $(id)?.addEventListener("change", () => persistSettings());
   });
+  renderAuthChrome();
+  $("auth-logout")?.addEventListener("click", async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+    location.href = "/";
+  });
   $("settings-save")?.addEventListener("click", () => persistSettings());
   $("home-open-settings")?.addEventListener("click", () => navigate("settings"));
+  $("parallax-start")?.addEventListener("click", async () => {
+    const el = $("parallax-status");
+    if (el) el.textContent = "Starting RoboScout Vision…";
+    try {
+      const res = await fetch("/api/parallax/start", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
+      if (el) el.textContent = data.reachable ? `Vision up at ${data.ui_url}` : `Started (pid ${data.pid}). Open UI when ready — or use Docker Compose.`;
+      const open = $("parallax-open");
+      if (open && data.ui_url) open.href = data.ui_url;
+    } catch (err) {
+      if (el) el.textContent = `Start failed: ${err.message || err}`;
+    }
+  });
+  $("parallax-stop")?.addEventListener("click", async () => {
+    await fetch("/api/parallax/stop", { method: "POST" }).catch(() => null);
+    renderParallaxStatus();
+  });
   $("settings-clear-book")?.addEventListener("click", () => {
     if (!window.confirm("Clear scout book and exclusions?")) return;
     saveBook({ matches: [], cards: [], play_by_play: [] });

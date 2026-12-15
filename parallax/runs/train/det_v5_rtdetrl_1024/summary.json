@@ -1,0 +1,34 @@
+{
+  "run_name": "det_v5_rtdetrl_1024",
+  "arch": "rtdetr-l",
+  "imgsz": 1024,
+  "epochs": 30,
+  "elapsed_min": 78.13,
+  "best_pt": "/workspace/det_v5_runs/det_v5_rtdetrl_1024/weights/best.pt",
+  "mAP50": 0.8691,
+  "mAP50-95": 0.6883,
+  "precision": 0.8076,
+  "recall": 0.8357,
+  "per_class": {
+    "fuel_ball": {
+      "mAP50": 0.8084,
+      "mAP50-95": 0.6003
+    },
+    "robot": {
+      "mAP50": 0.8411,
+      "mAP50-95": 0.6108
+    },
+    "hub_opening": {
+      "mAP50": 0.8748,
+      "mAP50-95": 0.7917
+    },
+    "blue_bumper": {
+      "mAP50": 0.8934,
+      "mAP50-95": 0.6974
+    },
+    "red_bumper": {
+      "mAP50": 0.9276,
+      "mAP50-95": 0.7414
+    }
+  }
+}

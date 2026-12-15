@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 48" role="img" aria-label="RoboScout Vision">
+  <title>RoboScout Vision</title>
+  <rect x="0" y="6" width="36" height="36" rx="9" fill="#0b0d10" stroke="#22d3ee" stroke-width="1.5"/>
+  <rect x="6" y="15" width="24" height="18" rx="3" fill="none" stroke="#a8c7fa" stroke-width="1.4"/>
+  <circle cx="12.5" cy="24" r="2.2" fill="#5b9cff"/>
+  <circle cx="18" cy="24" r="2.2" fill="#ff6b6b"/>
+  <circle cx="23.5" cy="24" r="2.2" fill="#5b9cff"/>
+  <text x="48" y="32" font-family="Sora, IBM Plex Sans, system-ui, sans-serif" font-size="26" font-weight="700" fill="#eef1f6">RoboScout</text>
+  <text x="248" y="32" font-family="Sora, IBM Plex Sans, system-ui, sans-serif" font-size="26" font-weight="600" fill="#22d3ee">Vision</text>
+</svg>
