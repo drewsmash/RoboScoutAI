@@ -1,49 +1,52 @@
 /* RoboScout Vision (Parallax engine, AGPL) — tokens aligned with RoboScoutAI */
 
 :root {
-    --background: #eef3ec;
-    --foreground: #12201b;
-    --card: #ffffff;
-    --card-foreground: #12201b;
-    --popover: #ffffff;
-    --primary: #c6ff1a;
-    --primary-foreground: #12201b;
-    --secondary: #e3ebe0;
-    --secondary-foreground: #12201b;
-    --muted: #e3ebe0;
-    --muted-foreground: #4a5c54;
-    --accent: #d5e0d1;
-    --accent-foreground: #12201b;
-    --destructive: #b91c1c;
+    --background: #050607;
+    --foreground: #f3f7f4;
+    --card: rgba(22, 28, 26, 0.55);
+    --card-foreground: #f3f7f4;
+    --popover: rgba(18, 24, 22, 0.82);
+    --primary: #d4ff3f;
+    --primary-foreground: #0a1208;
+    --secondary: rgba(255, 255, 255, 0.08);
+    --secondary-foreground: #f3f7f4;
+    --muted: rgba(255, 255, 255, 0.08);
+    --muted-foreground: #a7b8ae;
+    --accent: rgba(255, 255, 255, 0.1);
+    --accent-foreground: #f3f7f4;
+    --destructive: #f87171;
     --destructive-foreground: #ffffff;
-    --border: rgba(18, 32, 27, 0.14);
-    --input: #f7faf5;
-    --ring: #12201b;
-    --radius: 0.4rem;
+    --border: rgba(255, 255, 255, 0.12);
+    --input: rgba(0, 0, 0, 0.3);
+    --ring: #d4ff3f;
+    --radius: 1rem;
 
     /* Legacy names used throughout this stylesheet. */
     --bg-primary: var(--background);
     --bg-secondary: var(--card);
-    --bg-tertiary: #e3ebe0;
+    --bg-tertiary: rgba(255, 255, 255, 0.08);
     --text-primary: var(--foreground);
     --text-secondary: var(--muted-foreground);
     --border-color: var(--border);
-    --blue-alliance: #2563eb;
-    --blue-bg: rgba(37, 99, 235, 0.12);
-    --blue-border: rgba(37, 99, 235, 0.4);
-    --red-alliance: #dc2626;
-    --red-bg: rgba(220, 38, 38, 0.12);
-    --red-border: rgba(220, 38, 38, 0.4);
-    --green: #15803d;
-    --yellow: #b45309;
-    --orange: #c2410c;
+    --blue-alliance: #6ba3ff;
+    --blue-bg: rgba(107, 163, 255, 0.16);
+    --blue-border: rgba(107, 163, 255, 0.4);
+    --red-alliance: #ff7a7a;
+    --red-bg: rgba(255, 122, 122, 0.16);
+    --red-border: rgba(255, 122, 122, 0.4);
+    --green: #34d399;
+    --yellow: #fbbf24;
+    --orange: #f97316;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {
     font-family: "DM Sans", system-ui, sans-serif;
-    background: var(--background);
+    background:
+      radial-gradient(ellipse 70% 50% at 15% -10%, rgba(212, 255, 63, 0.1), transparent 55%),
+      radial-gradient(ellipse 55% 45% at 90% 5%, rgba(107, 163, 255, 0.12), transparent 50%),
+      var(--background);
     color: var(--foreground);
     line-height: 1.5;
     min-height: 100vh;
